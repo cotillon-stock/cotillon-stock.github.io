@@ -52,7 +52,7 @@
 
   async function panel() {
     const info = await window.api.appInfo();
-    box.innerHTML = `<h2>Modo técnico</h2><div class="v">Versión ${info.version} · ${info.pc ? 'Programa de PC' + (info.red === 'terminal' ? ' · Terminal de ' + info.servidor : ' · PC principal') : 'Versión web'}</div>
+    box.innerHTML = `<h2>Modo técnico</h2><div class="v">Versión ${info.version} · ${info.pc ? 'Programa de PC' + (info.red === 'terminal' ? ' · Terminal de ' + info.servidor : ' · PC principal' + (info.activada ? ' · Activado' : ' · Sin activar')) : 'Versión web'}</div>
       <button id="t-upd">🔄 Buscar actualización</button>
       <div class="msg" id="t-msg"></div>
       <button id="t-imp">📥 Importar lista (Excel / CSV)</button>

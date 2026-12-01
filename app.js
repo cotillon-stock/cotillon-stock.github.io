@@ -536,7 +536,7 @@ $('#loginF').onsubmit = async e => {
   user = u; sessionStorage.setItem('cs-user', JSON.stringify(u)); $('#login').hidden = true; $('#lPass').value = '';
   applyPerms(); go(isAdmin() ? 'articulos' : 'vender');
 };
-start().catch(e => alert(e.message + '\n\nPara revisar la conexión: Modo técnico (Ctrl+Shift+T) → Red.'));
+(window.activacion ? window.activacion() : Promise.resolve()).then(start).catch(e => alert(e.message + '\n\nPara revisar la conexión: Modo técnico (Ctrl+Shift+T) → Red.'));
 
 // En red: si otra PC cambió algo, se actualiza la pantalla (sin interrumpir si se está escribiendo o hay una ventana abierta)
 (async () => {
