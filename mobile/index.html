@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#F7901E">
+<link rel="manifest" href="../manifest.json">
+<link rel="apple-touch-icon" href="../icon-192.png">
+<link rel="icon" href="../favicon.ico">
+<title>Papel Picado - Stock</title>
+<link rel="stylesheet" href="mobile.css">
+</head>
+<body>
+<header>
+  <h1><img src="../logo.png" alt=""><span id="negocio">Papel Picado</span></h1>
+  <button class="hbtn" id="hMenu" aria-label="Opciones">⋮</button>
+</header>
+
+<main>
+  <!-- ARTÍCULOS -->
+  <section id="v-articulos" class="view on">
+    <div class="sticky"><input id="aQ" type="search" placeholder="🔍 Buscar producto o código…"></div>
+    <div class="chips" id="aChips"></div>
+    <div class="stats" id="aStats"></div>
+    <div id="aList"></div>
+    <button class="fab" id="aNuevo" data-admin aria-label="Nuevo artículo">+</button>
+  </section>
+
+  <!-- VENDER -->
+  <section id="v-vender" class="view">
+    <div class="sticky ac"><input id="vQ" type="search" placeholder="🔍 Buscar o escanear para agregar…" autocomplete="off"><div class="ac-list" id="vAc"></div></div>
+    <div id="vList"></div>
+    <div class="paybar" id="vBar"><div><small>Total</small><b id="vTot">$ 0,00</b></div><button class="btn" id="vCobrar">Cobrar</button></div>
+  </section>
+
+  <!-- CAJA -->
+  <section id="v-caja" class="view">
+    <div class="row-top"><input type="date" id="cFecha"></div>
+    <div class="cards" id="cCards"></div>
+    <div class="two"><button class="btn" id="cIng">+ Ingresar efectivo</button><button class="ghost" id="cRet">− Retirar</button></div>
+    <h3>Movimientos de caja</h3>
+    <div id="cList"></div>
+  </section>
+
+  <!-- MÁS -->
+  <section id="v-mas" class="view">
+    <div class="menu-list" id="masList"></div>
+  </section>
+
+  <!-- Pantallas del menú Más -->
+  <section id="v-sub" class="view"><div class="subhead"><button class="back" id="subBack">‹</button><h2 id="subT"></h2></div><div id="subBody"></div></section>
+</main>
+
+<nav id="tabs">
+  <button data-v="articulos" class="on"><span>📦</span>Artículos</button>
+  <button data-v="vender"><span>🛒</span>Vender</button>
+  <button data-v="caja"><span>💵</span>Caja</button>
+  <button data-v="mas"><span>☰</span>Más</button>
+</nav>
+
+<div id="sheetBg"></div>
+<div id="sheet"></div>
+<div id="toast"></div>
+<div id="printArea"></div>
+<div id="login" class="overlay" hidden>
+  <form id="loginF">
+    <img src="../logo.png" alt="" class="login-logo">
+    <h2 id="loginNeg">Papel Picado</h2>
+    <input id="lUser" placeholder="Usuario" autocomplete="username">
+    <input id="lPass" type="password" placeholder="Clave" autocomplete="current-password">
+    <div class="err" id="lErr"></div>
+    <button class="btn big">Entrar</button>
+  </form>
+</div>
+
+<script src="../core.js"></script>
+<script src="../vendor/xlsx.full.min.js"></script>
+<script src="../web-api.js"></script>
+<script src="mobile.js"></script>
+<script src="../tecnico.js" defer></script>
+</body>
+</html>

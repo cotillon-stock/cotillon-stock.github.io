@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="manifest" href="manifest.json">
+<script>
+// En el celular se abre el diseño para celular (agregar ?pc a la dirección para ver la versión de PC)
+if (location.protocol.startsWith('http') && !/[?&]pc\b/.test(location.search) && matchMedia('(max-width: 760px) and (pointer: coarse)').matches) location.replace('mobile/');
+</script>
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'">
+<title>Cotillón - Stock</title>
+<meta name="theme-color" content="#F7901E">
+<link rel="icon" href="favicon.ico">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header>
+  <h1><img src="logo.png" alt=""><span id="negocio">Papel Picado</span></h1>
+  <nav id="tabs">
+    <button data-tab="articulos" class="on">Artículos</button>
+    <button data-tab="vender">Vender</button>
+    <button data-tab="ingresos" data-admin>Ingresos</button>
+    <button data-tab="egresos" data-admin>Egresos</button>
+    <button data-tab="ventas" data-admin>Ventas</button>
+    <button data-tab="caja">Caja</button>
+    <button data-tab="etiquetas" data-admin>Etiquetas</button>
+    <button data-tab="config" data-admin>Configuración</button>
+  </nav>
+  <div id="userBox"></div>
+</header>
+
+<main>
+<!-- ============ ARTÍCULOS ============ -->
+<section id="t-articulos" class="tab on">
+  <div class="bar">
+    <button class="btn" id="aNuevo" data-admin>+ Nuevo artículo</button>
+    <input id="aQ" class="grow" placeholder="Buscar por nombre o código (o pasá el lector)…">
+    <select id="aCat"></select>
+    <select id="aLista" title="Lista de precios que se muestra"></select>
+    <label class="chk"><input type="checkbox" id="aLow"> Stock bajo</label>
+  </div>
+  <div class="bar">
+    <button class="ghost" id="aAumento" data-admin>📈 Aumentar precios</button>
+    <button class="ghost" id="aPrint">🖨️ Lista de precios</button>
+    <button class="ghost" id="aExport" data-admin>📤 Exportar Excel</button>
+    <span class="stats" id="aStats"></span>
+  </div>
+  <table class="grid">
+    <thead><tr>
+      <th></th><th data-k="codigo">Código</th><th data-k="nombre">Nombre</th><th data-k="categoria">Categoría</th>
+      <th data-k="costo" class="num" data-admin>Costo</th><th data-k="precio" class="num" id="aPrecioTh">Precio</th><th data-k="stock" class="num">Stock</th><th></th>
+    </tr></thead>
+    <tbody id="aBody"></tbody>
+  </table>
+</section>
+
+<!-- ============ VENDER ============ -->
+<section id="t-vender" class="tab">
+  <div class="pos">
+    <div class="pos-left">
+      <div class="bar">
+        <div class="grow ac"><input id="vQ" placeholder="Código o nombre del artículo — Enter para agregar" autocomplete="off"><div class="ac-list" id="vAc"></div></div>
+        <select id="vLista"></select>
+      </div>
+      <table class="grid">
+        <thead><tr><th>Artículo</th><th class="num">Cant.</th><th class="num">Precio</th><th class="num">Importe</th><th></th></tr></thead>
+        <tbody id="vBody"></tbody>
+      </table>
+    </div>
+    <div class="pos-right card">
+      <div class="row2"><span>Subtotal</span><b id="vSub">$ 0,00</b></div>
+      <label>Descuento (−) o recargo (+) %</label><input id="vPct" type="number" step="0.5" value="0">
+      <div class="row2"><span id="vAjL">Ajuste</span><b id="vAj">$ 0,00</b></div>
+      <div class="row2 total"><span>TOTAL</span><b id="vTot">$ 0,00</b></div>
+      <label>Pago con tarjeta / transferencia</label><input id="vTar" type="number" step="0.01" min="0" placeholder="0">
+      <label>Efectivo recibido</label><input id="vEf" type="number" step="0.01" min="0" placeholder="Exacto">
+      <div class="row2"><span>Vuelto</span><b id="vVuelto">$ 0,00</b></div>
+      <button class="btn big" id="vCobrar">Cobrar (F9)</button>
+      <button class="ghost" id="vCancelar">Cancelar venta</button>
+    </div>
+  </div>
+</section>
+
+<!-- ============ INGRESOS / EGRESOS ============ -->
+<section id="t-ingresos" class="tab" data-mov="ingreso"></section>
+<section id="t-egresos" class="tab" data-mov="egreso"></section>
+
+<!-- ============ VENTAS ============ -->
+<section id="t-ventas" class="tab">
+  <div class="bar">
+    <label>Desde <input type="date" id="rDesde"></label>
+    <label>Hasta <input type="date" id="rHasta"></label>
+    <button class="ghost" data-rango="hoy">Hoy</button><button class="ghost" data-rango="mes">Este mes</button>
+  </div>
+  <div class="cards" id="rCards"></div>
+  <div class="cols">
+    <div class="col-wide">
+      <h3>Ventas</h3>
+      <table class="grid"><thead><tr><th>N°</th><th>Fecha</th><th>Vendedor</th><th class="num">Unid.</th><th class="num">Total</th><th class="num">Ganancia</th><th></th></tr></thead><tbody id="rBody"></tbody></table>
+    </div>
+    <div class="col">
+      <h3>Más vendidos</h3>
+      <table class="grid"><thead><tr><th>Artículo</th><th class="num">Unid.</th><th class="num">Total</th></tr></thead><tbody id="rTop"></tbody></table>
+      <h3>Valorización del stock</h3>
+      <table class="grid"><thead><tr><th>Categoría</th><th class="num">A costo</th><th class="num">A venta</th></tr></thead><tbody id="rVal"></tbody></table>
+    </div>
+  </div>
+</section>
+
+<!-- ============ CAJA ============ -->
+<section id="t-caja" class="tab">
+  <div class="bar">
+    <label>Día <input type="date" id="cFecha"></label>
+    <button class="btn" id="cIng">+ Ingresar efectivo</button>
+    <button class="ghost" id="cRet">− Retirar efectivo</button>
+  </div>
+  <div class="cards" id="cCards"></div>
+  <h3>Movimientos manuales de caja</h3>
+  <table class="grid"><thead><tr><th>Hora</th><th>Tipo</th><th>Detalle</th><th>Usuario</th><th class="num">Monto</th><th></th></tr></thead><tbody id="cBody"></tbody></table>
+</section>
+
+<!-- ============ ETIQUETAS ============ -->
+<section id="t-etiquetas" class="tab">
+  <div class="bar">
+    <div class="grow ac"><input id="eQ" placeholder="Buscar artículo para agregar etiquetas…" autocomplete="off"><div class="ac-list" id="eAc"></div></div>
+    <select id="eLista"></select>
+    <button class="ghost" id="eTodos">Agregar todos los filtrados</button>
+  </div>
+  <div class="bar"><label>Categoría <select id="eCat"></select></label><button class="ghost" id="eLimpiar">Vaciar</button><button class="btn" id="ePrint">🖨️ Imprimir etiquetas</button></div>
+  <p class="hint">Los artículos sin código reciben uno automático al imprimir. Las etiquetas se leen con cualquier lector de código de barras.</p>
+  <table class="grid"><thead><tr><th>Código</th><th>Artículo</th><th class="num">Precio</th><th class="num">Cantidad de etiquetas</th><th></th></tr></thead><tbody id="eBody"></tbody></table>
+</section>
+
+<!-- ============ CONFIGURACIÓN ============ -->
+<section id="t-config" class="tab">
+  <div class="cols">
+    <div class="col card">
+      <h3>Negocio</h3>
+      <label>Nombre del negocio (sale en comprobantes y listas)</label><input id="gNeg">
+      <h3>Listas de precios</h3>
+      <div id="gListas"></div>
+      <button class="btn" id="gSave">Guardar</button>
+      <h3>Categorías</h3>
+      <div id="gCats"></div>
+    </div>
+    <div class="col card">
+      <h3>Usuarios</h3>
+      <p class="hint">Si no hay usuarios, el sistema abre sin pedir clave. Al crear el primero (Administrador), se pide usuario y clave al entrar.<br>
+      <b>Administrador:</b> todo. <b>Vendedor:</b> vender, consultar artículos y caja (no ve costos ni ganancias, no modifica precios).</p>
+      <table class="grid"><thead><tr><th>Usuario</th><th>Nivel</th><th></th></tr></thead><tbody id="gUsers"></tbody></table>
+      <button class="btn" id="gUserNew">+ Nuevo usuario</button>
+    </div>
+  </div>
+</section>
+</main>
+
+<div id="toast"></div>
+<div id="printArea"></div>
+<div id="login" class="overlay" hidden>
+  <form class="card" id="loginF">
+    <img class="login-logo" src="logo.png" alt="">
+    <h2 id="loginNeg">Papel Picado</h2>
+    <label>Usuario</label><input id="lUser" autocomplete="username">
+    <label>Clave</label><input id="lPass" type="password" autocomplete="current-password">
+    <div class="err" id="lErr"></div>
+    <button class="btn big">Entrar</button>
+  </form>
+</div>
+
+<script src="core.js"></script>
+<script src="vendor/xlsx.full.min.js"></script>
+<script src="web-api.js"></script>
+<script src="app.js"></script>
+<script src="tecnico.js" defer></script>
+</body>
+</html>
