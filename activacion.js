@@ -18,13 +18,13 @@ window.activacion = async function () {
   document.head.appendChild(st);
   const d = document.createElement('div'); d.id = 'act';
   d.innerHTML = `<div class="c"><img src="logo.png" alt=""><h2>Activar el sistema</h2>
-    <p>Envíe este <b>código de PC</b> a su proveedor para recibir la clave de activación.</p>
-    <div class="cod" id="aCod">${l.codigo}</div>
-    <button class="sec" id="aCopy">📋 Copiar código</button>
-    <p style="margin-top:18px">Clave de activación</p>
+    <p>Ingrese la clave de activación.</p>
     <input id="aClave" placeholder="XXXXX-XXXXX-XXXXX-XXXXX" autocomplete="off" spellcheck="false">
     <div class="err" id="aErr"></div>
     <button class="pri" id="aOk">Activar</button>
+    <p style="margin-top:22px">¿No tiene clave? Envíe este <b>código de PC</b> a su proveedor:</p>
+    <div class="cod" id="aCod">${l.codigo}</div>
+    <button class="sec" id="aCopy">📋 Copiar código</button>
     <button class="lnk" id="aTer">¿Esta PC es una terminal de otra PC? Configurar red</button></div>`;
   document.body.appendChild(d);
   const $a = s => d.querySelector(s);
