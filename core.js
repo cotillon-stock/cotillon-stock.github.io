@@ -1,7 +1,7 @@
 // Lógica compartida entre el programa de PC, la versión web y la de celular.
 // Todas las operaciones reciben la base de datos (db) y la modifican.
 (function (root) {
-  const VERSION = '1.4.0'; // subir junto con package.json en cada versión nueva
+  const VERSION = '1.5.0'; // subir junto con package.json en cada versión nueva
   const NLISTAS = 4;
 
   // ---------- utilidades ----------
