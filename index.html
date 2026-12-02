@@ -6,6 +6,7 @@
 <link rel="manifest" href="manifest.json">
 <script>
 // En el celular se abre el diseño para celular (agregar ?pc a la dirección para ver la versión de PC)
+try { if (localStorage.getItem('cs-tema') === 'oscuro') document.documentElement.dataset.tema = 'oscuro'; } catch {}
 if (location.protocol.startsWith('http') && !/[?&]pc\b/.test(location.search) && matchMedia('(max-width: 760px) and (pointer: coarse)').matches) location.replace('mobile/');
 </script>
 <link rel="apple-touch-icon" href="icon-192.png">
@@ -31,6 +32,7 @@ if (location.protocol.startsWith('http') && !/[?&]pc\b/.test(location.search) &&
     <button data-tab="etiquetas" data-admin>Etiquetas</button>
     <button data-tab="config" data-admin>Configuración</button>
   </nav>
+  <button id="temaBtn" title="Modo claro / oscuro">🌙</button>
   <div id="userBox"></div>
 </header>
 

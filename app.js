@@ -82,6 +82,19 @@ function refreshTab() {
 }
 window.refresh = refresh; window.toast = toast;
 
+// ---- Modo oscuro (botón ☀️/🌙 de la barra; se recuerda en cada PC) ----
+function pintarTema() {
+  const osc = document.documentElement.dataset.tema === 'oscuro';
+  $('#temaBtn').textContent = osc ? '☀️' : '🌙'; $('#temaBtn').title = osc ? 'Modo claro' : 'Modo oscuro';
+}
+$('#temaBtn').onclick = () => {
+  const osc = document.documentElement.dataset.tema !== 'oscuro';
+  if (osc) document.documentElement.dataset.tema = 'oscuro'; else delete document.documentElement.dataset.tema;
+  try { localStorage.setItem('cs-tema', osc ? 'oscuro' : 'claro'); } catch {}
+  pintarTema();
+};
+pintarTema();
+
 // ================= ARTÍCULOS =================
 let sortK = 'nombre', sortDir = 1;
 function renderArticulos() {

@@ -189,3 +189,27 @@ dialog input:not([type=checkbox]), dialog select, dialog textarea { width:100%; 
 #t-remitos .hist td.num, #t-presupuestos .hist td.num { white-space:nowrap; } #t-remitos .hist .c-f, #t-presupuestos .hist .c-f { width:96px; }
 .tag-combo { font-size:11px; background:#FFF0DD; color:var(--pri2); border-radius:10px; padding:1px 7px; margin-left:4px; white-space:nowrap; }
 .combo-box { border:1px dashed var(--line); border-radius:8px; padding:10px; margin:4px 0 8px; }
+
+/* ================= Modo oscuro ================= */
+#temaBtn { background:rgba(255,255,255,.2); color:#fff; padding:5px 9px; font-size:16px; line-height:1; margin-left:auto; }
+#temaBtn:hover { background:rgba(255,255,255,.32); }
+html[data-tema="oscuro"] { color-scheme:dark;
+  --bg:#17130F; --txt:#EDE3D9; --mut:#A8998B; --line:#3B3027; --red:#ff6b6b; --green:#51cf66; --superficie:#221C17; --sup2:#2C241D; }
+html[data-tema="oscuro"] header { background:#2A1E14; }
+html[data-tema="oscuro"] input, html[data-tema="oscuro"] select, html[data-tema="oscuro"] textarea { background:var(--sup2); border-color:#4A3B2F; }
+html[data-tema="oscuro"] .ghost { background:transparent; }
+html[data-tema="oscuro"] .ghost:hover { background:#3A2A1C; }
+html[data-tema="oscuro"] .sm { background:#3A3029; color:var(--txt); }
+html[data-tema="oscuro"] .card, html[data-tema="oscuro"] table.grid, html[data-tema="oscuro"] .cards .k,
+html[data-tema="oscuro"] dialog, html[data-tema="oscuro"] .ac-list { background:var(--superficie); color:var(--txt); }
+html[data-tema="oscuro"] .ac-list { border-color:#4A3B2F; }
+html[data-tema="oscuro"] .grid th { background:#3A2A1C; }
+html[data-tema="oscuro"] .grid td { border-color:var(--line); }
+html[data-tema="oscuro"] .grid tr.low td { background:#3A1E1E; }
+html[data-tema="oscuro"] .ac-list div:hover, html[data-tema="oscuro"] .ac-list div.sel { background:#3A2A1C; }
+html[data-tema="oscuro"] .ficha-obs { background:var(--sup2); }
+html[data-tema="oscuro"] .ficha-tags span, html[data-tema="oscuro"] .tag-combo { background:#3A2A1C; color:#FFB866; }
+html[data-tema="oscuro"] .thumb, html[data-tema="oscuro"] .foto-box img, html[data-tema="oscuro"] .ficha-img { background:#3A2A1C; }
+html[data-tema="oscuro"] .cards .k.hl { background:var(--pri2); }
+html[data-tema="oscuro"] dialog img[src^="data:"] { filter:none; }
+@media print { html[data-tema="oscuro"] body { background:#fff; color:#000; } }
