@@ -77,7 +77,7 @@ async function refresh() {
 }
 function refreshTab() {
   ({ articulos: renderArticulos, vender: renderCart, ingresos: () => renderMov('ingreso'), egresos: () => renderMov('egreso'),
-    ventas: renderVentas, caja: renderCaja, etiquetas: renderEtiquetas, config: renderConfig })[tab]();
+    ventas: renderVentas, remitos: () => window.renderRemitos(), caja: renderCaja, etiquetas: renderEtiquetas, config: renderConfig })[tab]();
 }
 window.refresh = refresh; window.toast = toast;
 

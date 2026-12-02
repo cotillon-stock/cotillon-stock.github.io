@@ -1,7 +1,7 @@
 // Permite instalar la versión web como app y usarla sin internet.
 // Con internet siempre trae la última versión.
-const CACHE = 'cotillon-v2';
-const FILES = ['./', 'index.html', 'app.css', 'app.js', 'core.js', 'web-api.js', 'tecnico.js', 'vendor/xlsx.full.min.js', 'manifest.json', 'icon-192.png', 'icon-512.png', 'logo.png', 'sin-foto.svg', 'favicon.ico', 'mobile/', 'mobile/index.html', 'mobile/mobile.css', 'mobile/mobile.js'];
+const CACHE = 'cotillon-v3';
+const FILES = ['./', 'index.html', 'app.css', 'app.js', 'core.js', 'web-api.js', 'tecnico.js', 'activacion.js', 'remito.js', 'vendor/xlsx.full.min.js', 'manifest.json', 'icon-192.png', 'icon-512.png', 'logo.png', 'sin-foto.svg', 'favicon.ico', 'mobile/', 'mobile/index.html', 'mobile/mobile.css', 'mobile/mobile.js'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES))); self.skipWaiting(); });
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k))))); self.clients.claim();

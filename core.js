@@ -1,7 +1,7 @@
 // Lógica compartida entre el programa de PC, la versión web y la de celular.
 // Todas las operaciones reciben la base de datos (db) y la modifican.
 (function (root) {
-  const VERSION = '1.3.1'; // subir junto con package.json en cada versión nueva
+  const VERSION = '1.4.0'; // subir junto con package.json en cada versión nueva
   const NLISTAS = 4;
 
   // ---------- utilidades ----------
@@ -49,8 +49,8 @@
 
   // ---------- base de datos ----------
   function nuevaDB() {
-    return { version: 2, nextId: 1, items: [], ventas: [], movs: [], caja: [], usuarios: [], hist: [],
-      seq: { venta: 1, ingreso: 1, egreso: 1, caja: 1 },
+    return { version: 2, nextId: 1, items: [], ventas: [], movs: [], caja: [], usuarios: [], hist: [], remitos: [],
+      seq: { venta: 1, ingreso: 1, egreso: 1, caja: 1, remito: 1 },
       config: { negocio: 'Papel Picado', listas: ['Lista 1', 'Lista 2', 'Lista 3', 'Lista 4'] } };
   }
 
@@ -58,7 +58,7 @@
   function migrate(db) {
     const base = nuevaDB();
     if (!db || typeof db !== 'object') db = base;
-    for (const k of ['items', 'ventas', 'movs', 'caja', 'usuarios', 'hist']) if (!Array.isArray(db[k])) db[k] = [];
+    for (const k of ['items', 'ventas', 'movs', 'caja', 'usuarios', 'hist', 'remitos']) if (!Array.isArray(db[k])) db[k] = [];
     db.seq = { ...base.seq, ...(db.seq || {}) };
     db.config = { ...base.config, ...(db.config || {}) };
     if (!Array.isArray(db.config.listas) || db.config.listas.length !== NLISTAS) db.config.listas = base.config.listas;
@@ -374,11 +374,30 @@
   }
 
   // Operaciones que se pueden llamar desde la pantalla. "lee" = no modifican datos.
-  const API = { list, add, update, remove, adjust, categorias, renombrarCategoria, buscarCodigo, asignarCodigos,
+  // ---- Remitos (no mueven stock: es el comprobante que acompaña la mercadería) ----
+  function remitoCrear(db, o) {
+    const c = o.cliente || {};
+    if (!String(c.nombre || '').trim()) err('Falta el nombre del cliente');
+    const lineas = (o.lineas || []).filter(l => int(l.cant) > 0);
+    if (!lineas.length) err('El remito no tiene artículos');
+    const r = { numero: db.seq.remito++, fecha: o.fecha ? `${o.fecha} ${ahora().slice(11)}` : ahora(), usuario: String(o.usuario || ''),
+      cliente: { nombre: String(c.nombre).trim(), direccion: String(c.direccion || '').trim(), telefono: String(c.telefono || '').trim(), cuit: String(c.cuit || '').trim() },
+      obs: String(o.obs || '').trim(), lineas: [] };
+    for (const l of lineas) {
+      const it = db.items.find(x => x.id === l.id);
+      const precio = r2(l.precio ?? (it ? it.precios[int(o.lista)] : 0)), cant = int(l.cant);
+      r.lineas.push({ itemId: it ? it.id : null, codigo: it ? it.codigo : '', nombre: it ? it.nombre : String(l.nombre || ''), cant, precio, importe: r2(cant * precio) });
+    }
+    r.total = r2(r.lineas.reduce((s, l) => s + l.importe, 0));
+    db.remitos.push(r); return r;
+  }
+  function remitos(db) { return db.remitos.slice().reverse().slice(0, 200); }
+
+  const API = { remitoCrear, remitos, list, add, update, remove, adjust, categorias, renombrarCategoria, buscarCodigo, asignarCodigos,
     aumentoPreview, aumento, ultimoAumento, deshacerAumento, registrarIngreso, registrarEgreso, movimientos,
     registrarVenta, anularVenta, ventas, masVendidos, cajaMov, cajaEditar, cajaAnular, caja, valorizacion,
     usuarios, guardarUsuario, borrarUsuario, login, getConfig, setConfig };
-  const LEE = new Set(['list', 'categorias', 'buscarCodigo', 'aumentoPreview', 'ultimoAumento', 'movimientos', 'ventas', 'masVendidos', 'caja', 'valorizacion', 'usuarios', 'login', 'getConfig']);
+  const LEE = new Set(['remitos', 'list', 'categorias', 'buscarCodigo', 'aumentoPreview', 'ultimoAumento', 'movimientos', 'ventas', 'masVendidos', 'caja', 'valorizacion', 'usuarios', 'login', 'getConfig']);
 
   const Core = { VERSION, NLISTAS, API, LEE, nuevaDB, migrate, parseImport, previewImport, applyImport, toCsv, fromBackup, barcodeSVG, hoy, r2,
     makeItem: fixItem };

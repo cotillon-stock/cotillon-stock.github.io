@@ -24,6 +24,7 @@ if (location.protocol.startsWith('http') && !/[?&]pc\b/.test(location.search) &&
     <button data-tab="ingresos" data-admin>Ingresos</button>
     <button data-tab="egresos" data-admin>Egresos</button>
     <button data-tab="ventas" data-admin>Ventas</button>
+    <button data-tab="remitos">Remitos</button>
     <button data-tab="caja">Caja</button>
     <button data-tab="etiquetas" data-admin>Etiquetas</button>
     <button data-tab="config" data-admin>Configuración</button>
@@ -110,6 +111,8 @@ if (location.protocol.startsWith('http') && !/[?&]pc\b/.test(location.search) &&
 </section>
 
 <!-- ============ CAJA ============ -->
+<section id="t-remitos" class="tab"></section>
+
 <section id="t-caja" class="tab">
   <div class="bar">
     <label>Día <input type="date" id="cFecha"></label>
@@ -174,6 +177,7 @@ if (location.protocol.startsWith('http') && !/[?&]pc\b/.test(location.search) &&
 <script src="web-api.js"></script>
 <script src="activacion.js"></script>
 <script src="app.js"></script>
+<script src="remito.js"></script>
 <script src="tecnico.js" defer></script>
 </body>
 </html>
