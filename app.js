@@ -564,8 +564,13 @@ $('#gSave').onclick = async () => {
 };
 $('#gCats').onclick = async e => {
   const c = e.target.dataset.ren; if (!c) return;
-  const n = prompt(`Nuevo nombre para la categoría "${c}":`, c); if (!n || n === c) return;
-  const r = await run(() => srv.renombrarCategoria(c, n)); toast(`${r} artículos actualizados`); refresh();
+  const d = modal(`<form method="dialog"><h2>Renombrar categoría</h2><label>Nuevo nombre para "${esc(c)}"</label><input id="rcN" value="${esc(c)}">
+    <div class="foot"><button type="button" class="ghost" data-close>Cancelar</button><button class="btn" id="rcOK">Guardar</button></div></form>`);
+  setTimeout(() => d.querySelector('#rcN').select(), 30);
+  d.querySelector('#rcOK').onclick = async ev => {
+    ev.preventDefault(); const n = d.querySelector('#rcN').value.trim(); if (!n || n === c) { d.close(); return; }
+    d.close(); const r = await run(() => srv.renombrarCategoria(c, n)); toast(`${r} artículos actualizados`); refresh();
+  };
 };
 function userDialog(nombre) {
   const d = modal(`<form method="dialog"><h2>${nombre ? 'Modificar usuario' : 'Nuevo usuario'}</h2>

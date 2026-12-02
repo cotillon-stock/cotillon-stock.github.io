@@ -95,14 +95,34 @@
       try { if (await window.api.restore()) { reload(); msg.textContent = 'Datos restaurados.'; } } catch (e) { alert('No se pudo restaurar: ' + e.message); }
     };
     if (window.api.redGet) box.querySelector('#t-red').onclick = redPanel;
-    box.querySelector('#t-pass').onclick = async () => {
-      const p1 = prompt('Nueva contraseña (mínimo 4 caracteres):'); if (!p1) return;
-      if (p1.length < 4) { alert('Muy corta.'); return; }
-      if (prompt('Repetila:') !== p1) { alert('No coinciden.'); return; }
-      try { localStorage.setItem(HASH_KEY, await hash(p1)); msg.textContent = 'Contraseña cambiada.'; } catch { alert('No se pudo guardar.'); }
-    };
+    box.querySelector('#t-pass').onclick = passPanel;
   }
 
+
+  // ---- Cambiar contraseña (sin prompt(): el programa de PC no lo permite) ----
+  function passPanel() {
+    box.innerHTML = `<h2>🔑 Cambiar contraseña</h2><div class="v">Contraseña del Modo técnico en esta PC.</div>
+      <div class="pw"><input id="np1" type="password" placeholder="Nueva contraseña (mínimo 4)" autocomplete="new-password"><button type="button" id="npEye" aria-label="Mostrar">👁</button></div>
+      <div class="pw"><input id="np2" type="password" placeholder="Repetir la nueva contraseña" autocomplete="new-password"></div>
+      <div class="msg" id="npMsg"></div>
+      <button class="pri" id="npOk">Guardar</button>
+      <button class="out" id="npBack">Volver</button>`;
+    const $n = q => box.querySelector(q), m = $n('#npMsg');
+    $n('#npEye').onclick = () => { const t = $n('#np1').type === 'password' ? 'text' : 'password'; $n('#np1').type = $n('#np2').type = t; };
+    $n('#npBack').onclick = panel;
+    const ok = async () => {
+      const p1 = $n('#np1').value, p2 = $n('#np2').value;
+      m.className = 'msg err';
+      if (p1.length < 4) { m.textContent = 'Tiene que tener al menos 4 caracteres.'; return; }
+      if (p1 !== p2) { m.textContent = 'Las dos contraseñas no coinciden.'; return; }
+      try { localStorage.setItem(HASH_KEY, await hash(p1)); } catch { m.textContent = 'No se pudo guardar.'; return; }
+      m.className = 'msg'; m.textContent = '✅ Contraseña cambiada. La próxima vez entrá con la nueva.';
+      $n('#np1').value = $n('#np2').value = '';
+    };
+    $n('#npOk').onclick = ok;
+    $n('#np2').onkeydown = e => { if (e.key === 'Enter') ok(); };
+    setTimeout(() => $n('#np1').focus(), 30);
+  }
 
   // ---- Red: PC principal o terminal ----
   async function redPanel() {
