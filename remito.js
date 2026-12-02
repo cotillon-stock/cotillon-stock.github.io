@@ -1,5 +1,5 @@
 // ================= REMITOS =================
-// Se completa el remito, se guarda, y se manda por WhatsApp como imagen (o se imprime / descarga).
+// Se completa el remito, se guarda, y se manda por WhatsApp como texto (la imagen se puede descargar o imprimir).
 // No mueve stock. Usa las funciones comunes de app.js (srv, items, config, autocomplete, money, esc, modal, toast, fail).
 (function () {
   let draft = [], cache = [];
@@ -116,29 +116,26 @@
     if (d.startsWith('00')) d = d.slice(2);
     if (d.startsWith('54')) return d.startsWith('549') ? d : '549' + d.slice(2);
     if (d.startsWith('0')) d = d.slice(1);
+    if (d.length === 12) for (const k of [4, 3, 2]) if (d.substr(k, 2) === '15') { d = d.slice(0, k) + d.slice(k + 2); break; } // saca el 15
     return '549' + d;
   }
 
+  // Remito como texto para WhatsApp (se abre el chat con el mensaje escrito; solo hay que tocar Enviar)
+  function texto(r) {
+    const L = [`*${config.negocio}*`, `*REMITO ${num(r.numero)}*`, `Fecha: ${fechaAR(r.fecha)}`, '',
+      `*Cliente:* ${r.cliente.nombre}`];
+    if (r.cliente.direccion) L.push(`Dirección: ${r.cliente.direccion}`);
+    if (r.cliente.cuit) L.push(`CUIT/DNI: ${r.cliente.cuit}`);
+    L.push('', '*Detalle:*');
+    r.lineas.forEach(l => L.push(`• ${l.cant} x ${l.nombre} — ${money(l.precio)} = ${money(l.importe)}`));
+    L.push('', `*TOTAL: ${money(r.total)}*`);
+    if (r.obs) L.push('', `Obs.: ${r.obs}`);
+    L.push('', '_Documento no válido como factura_');
+    return L.join('\n');
+  }
   async function enviar(r) {
-    const cv = await imagen(r);
-    const blob = await new Promise(ok => cv.toBlob(ok, 'image/png'));
-    const nombre = `Remito-${String(r.numero).padStart(6, '0')}.png`;
-    const texto = `Remito ${num(r.numero)} - ${config.negocio}`;
-    const file = new File([blob], nombre, { type: 'image/png' });
-    // Celular: compartir directo a WhatsApp
-    if (matchMedia('(pointer:coarse)').matches && navigator.canShare && navigator.canShare({ files: [file] })) {
-      try { await navigator.share({ files: [file], text: texto }); } catch {}
-      return;
-    }
-    // PC: se copia la imagen y se abre el chat; en WhatsApp se pega con Ctrl+V
-    try {
-      if (srv.copiarImagen) await srv.copiarImagen(cv.toDataURL('image/png'));
-      else await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
-    } catch { descargar(cv, nombre); toast('No se pudo copiar: se descargó la imagen para adjuntarla.'); }
-    const url = `https://wa.me/${telWA(r.cliente.telefono)}?text=${encodeURIComponent(texto)}`;
+    const url = `https://wa.me/${telWA(r.cliente.telefono)}?text=${encodeURIComponent(texto(r))}`;
     if (srv.abrirWhatsApp) await srv.abrirWhatsApp(url); else window.open(url, '_blank');
-    modal(`<div><h2>📲 Enviar por WhatsApp</h2><p>Se abrió WhatsApp${r.cliente.telefono ? ' con el chat del cliente' : ''}.</p>
-      <p>La imagen del remito ya está copiada: en el chat tocá <b>Ctrl + V</b> y enviala.</p><div class="foot"><button class="btn" data-close>Listo</button></div></div>`);
   }
   function descargar(cv, nombre) { const a = document.createElement('a'); a.href = cv.toDataURL('image/png'); a.download = nombre; a.click(); }
 
