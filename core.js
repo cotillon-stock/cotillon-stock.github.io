@@ -1,7 +1,7 @@
 // Lógica compartida entre el programa de PC, la versión web y la de celular.
 // Todas las operaciones reciben la base de datos (db) y la modifican.
 (function (root) {
-  const VERSION = '1.5.1'; // subir junto con package.json en cada versión nueva
+  const VERSION = '1.5.2'; // subir junto con package.json en cada versión nueva
   const NLISTAS = 4;
 
   // ---------- utilidades ----------
@@ -51,7 +51,9 @@
   function nuevaDB() {
     return { version: 2, nextId: 1, items: [], ventas: [], movs: [], caja: [], usuarios: [], hist: [], remitos: [], presupuestos: [], clientes: [], cc: [], proveedores: [],
       seq: { venta: 1, ingreso: 1, egreso: 1, caja: 1, remito: 1, presupuesto: 1, cliente: 1, cc: 1, proveedor: 1 },
-      config: { negocio: 'Papel Picado', listas: ['Lista 1', 'Lista 2', 'Lista 3', 'Lista 4'] } };
+      config: { negocio: 'Papel Picado', listas: ['Lista 1', 'Lista 2', 'Lista 3', 'Lista 4'],
+        direccion: 'Alberdi 1198', telefono: '3402-498731', whatsapp: '3402-579238', instagram: 'cotillon.papelpicado',
+        cuit: '27-28964828-6', iva: 'Responsable Inscripto', pie: 'Gracias por su compra' } };
   }
 
   // Completa datos que falten (bases viejas o copias de seguridad anteriores)
@@ -337,6 +339,8 @@
   function getConfig(db) { return db.config; }
   function setConfig(db, c) {
     if (c.negocio !== undefined) db.config.negocio = String(c.negocio).trim() || 'Papel Picado';
+    for (const k of ['direccion', 'telefono', 'whatsapp', 'instagram', 'cuit', 'iva', 'pie']) if (c[k] !== undefined) db.config[k] = String(c[k]).trim();
+    if (db.config.instagram) db.config.instagram = db.config.instagram.replace(/^@/, '');
     if (Array.isArray(c.listas)) db.config.listas = db.config.listas.map((v, i) => String(c.listas[i] ?? v).trim() || `Lista ${i + 1}`);
     return db.config;
   }

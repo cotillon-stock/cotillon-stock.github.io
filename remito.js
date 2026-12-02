@@ -106,8 +106,13 @@
       g.fillStyle = '#fff'; g.fillRect(0, 0, W, H);
       g.fillStyle = '#F7901E'; g.fillRect(0, 0, W, 10);
       if (img) g.drawImage(img, M, 30, 90, 90);
-      g.fillStyle = '#222'; F(30, 1); Tx(config.negocio, M + 110, 72);
-      g.fillStyle = '#777'; F(15); Tx('Documento no válido como factura', M + 110, 100);
+      g.fillStyle = '#222'; F(28, 1); Tx(config.negocio, M + 110, 58);
+      g.fillStyle = '#555'; F(14);
+      const d1 = [config.direccion, config.telefono && 'Tel. ' + config.telefono, config.whatsapp && 'WhatsApp ' + config.whatsapp].filter(Boolean).join(' · ');
+      const d2 = [config.instagram && '@' + config.instagram, config.cuit && 'CUIT ' + config.cuit, config.iva].filter(Boolean).join(' · ');
+      if (d1) Tx(corta(d1, 470), M + 110, 82);
+      if (d2) Tx(corta(d2, 470), M + 110, 102);
+      g.fillStyle = '#999'; F(12); Tx('Documento no válido como factura', M + 110, 122);
       g.fillStyle = '#F7901E'; F(30, 1); Tx(T.titulo, W - M, 65, 'right');
       g.fillStyle = '#222'; F(18, 1); Tx(num(r.numero), W - M, 92, 'right'); F(16); Tx('Fecha: ' + fechaAR(r.fecha), W - M, 116, 'right');
       let y = 150; g.fillStyle = '#FFF3E6'; g.fillRect(M, y, W - 2 * M, 86);
@@ -132,10 +137,15 @@
       if (pres) { F(15, 1); g.fillStyle = '#F7901E'; Tx(`Válido hasta el ${fechaAR(r.vence)}`, M, y + 6); y += 30; }
       if (r.obs) { F(14, 1); g.fillStyle = '#444'; Tx('Observaciones:', M, y + 10); F(14); Tx(corta(r.obs, W - 2 * M), M, y + 32); y += 60; }
       if (!pres) { F(13); g.fillStyle = '#999'; Tx('Firma y aclaración: ______________________________', M, H - 24); }
+      if (config.pie) { F(15, 1); g.fillStyle = '#F7901E'; Tx(config.pie, W - M, H - 24, 'right'); }
       return cv;
     }
     function texto(r) {
-      const L = [`*${config.negocio}*`, `*${T.titulo} ${num(r.numero)}*`, `Fecha: ${fechaAR(r.fecha)}`, '', `*Cliente:* ${r.cliente.nombre}`];
+      const L = [`*${config.negocio}*`];
+      const dat = [config.direccion, config.whatsapp && 'WhatsApp ' + config.whatsapp, config.instagram && '@' + config.instagram].filter(Boolean).join(' · ');
+      if (dat) L.push(dat);
+      if (config.cuit) L.push(`CUIT ${config.cuit}${config.iva ? ' · ' + config.iva : ''}`);
+      L.push('', `*${T.titulo} ${num(r.numero)}*`, `Fecha: ${fechaAR(r.fecha)}`, '', `*Cliente:* ${r.cliente.nombre}`);
       if (r.cliente.direccion) L.push(`Dirección: ${r.cliente.direccion}`);
       if (r.cliente.cuit) L.push(`CUIT/DNI: ${r.cliente.cuit}`);
       L.push('', '*Detalle:*');
@@ -144,6 +154,7 @@
       if (pres) L.push(`Válido hasta el ${fechaAR(r.vence)}`);
       if (r.obs) L.push('', `Obs.: ${r.obs}`);
       L.push('', '_Documento no válido como factura_');
+      if (config.pie) L.push(config.pie);
       return L.join('\n');
     }
     function descargar(cv, nombre) { const a = document.createElement('a'); a.href = cv.toDataURL('image/png'); a.download = nombre; a.click(); }

@@ -153,6 +153,16 @@ if (location.protocol.startsWith('http') && !/[?&]pc\b/.test(location.search) &&
     <div class="col card">
       <h3>Negocio</h3>
       <label>Nombre del negocio (sale en comprobantes y listas)</label><input id="gNeg">
+      <p class="hint">Datos que salen en remitos, presupuestos y comprobantes (los vacíos no se muestran):</p>
+      <div class="rm-fields">
+        <div><label>Dirección</label><input id="gDir"></div>
+        <div><label>Instagram</label><input id="gIg" placeholder="sin @"></div>
+        <div><label>Teléfono fijo</label><input id="gTel"></div>
+        <div><label>WhatsApp</label><input id="gWa"></div>
+        <div><label>CUIT</label><input id="gCuit"></div>
+        <div><label>Condición frente al IVA</label><input id="gIva" list="dlIva"><datalist id="dlIva"><option value="Responsable Inscripto"><option value="Monotributo"><option value="Exento"></datalist></div>
+      </div>
+      <label>Frase al pie</label><input id="gPie">
       <h3>Listas de precios</h3>
       <div id="gListas"></div>
       <button class="btn" id="gSave">Guardar</button>

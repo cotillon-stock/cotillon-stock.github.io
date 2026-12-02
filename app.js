@@ -369,7 +369,8 @@ $('#vCobrar').onclick = async () => {
 document.addEventListener('keydown', e => { if (e.key === 'F9' && tab === 'vender') { e.preventDefault(); $('#vCobrar').click(); } });
 
 function ticketHTML(v) {
-  return `<div class="p-ticket"><h1>${esc(config.negocio)}</h1><div class="c">Comprobante N° ${String(v.numero).padStart(6, '0')}<br>${esc(v.fecha)}<br>NO VÁLIDO COMO FACTURA</div><hr>
+  const datos = [config.direccion, config.telefono && 'Tel. ' + config.telefono, config.whatsapp && 'WhatsApp ' + config.whatsapp, config.cuit && 'CUIT ' + config.cuit, config.iva].filter(Boolean).map(esc).join('<br>');
+  return `<div class="p-ticket"><h1>${esc(config.negocio)}</h1>${datos ? `<div class="c">${datos}</div>` : ''}<div class="c">Comprobante N° ${String(v.numero).padStart(6, '0')}<br>${esc(v.fecha)}<br>NO VÁLIDO COMO FACTURA</div><hr>
     <table>${v.lineas.map(l => `<tr><td colspan="2">${esc(l.nombre)}</td></tr><tr><td>${l.cant} x ${money(l.precio)}</td><td style="text-align:right">${money(l.importe)}</td></tr>`).join('')}</table><hr>
     <table><tr><td>Subtotal</td><td style="text-align:right">${money(v.subtotal)}</td></tr>
     ${v.ajuste ? `<tr><td>${v.ajuste < 0 ? 'Descuento' : 'Recargo'} ${Math.abs(v.ajustePct)}%</td><td style="text-align:right">${money(v.ajuste)}</td></tr>` : ''}
@@ -378,7 +379,7 @@ function ticketHTML(v) {
     ${v.ctaCte ? `<tr><td>A cuenta corriente</td><td style="text-align:right">${money(v.ctaCte)}</td></tr>` : ''}
     ${v.tarjeta ? `<tr><td>Tarjeta/transf.</td><td style="text-align:right">${money(v.tarjeta)}</td></tr>` : ''}
     ${v.efectivo ? `<tr><td>Efectivo</td><td style="text-align:right">${money(v.efectivoRecibido)}</td></tr><tr><td>Vuelto</td><td style="text-align:right">${money(v.vuelto)}</td></tr>` : ''}
-    </table><hr><div class="c">¡Gracias por su compra!</div>${v.anulada ? '<div class="c"><b>*** ANULADA ***</b></div>' : ''}</div>`;
+    </table><hr><div class="c">${esc(config.pie || '¡Gracias por su compra!')}</div>${v.anulada ? '<div class="c"><b>*** ANULADA ***</b></div>' : ''}</div>`;
 }
 function mostrarVenta(v, recien) {
   const d = modal(`<div><h2>${recien ? '✅ Venta registrada' : 'Venta'} N° ${v.numero}${v.anulada ? ' — ANULADA' : ''}</h2>
@@ -547,6 +548,7 @@ $('#ePrint').onclick = async () => {
 // ================= CONFIGURACIÓN =================
 async function renderConfig() {
   $('#gNeg').value = config.negocio;
+  [['#gDir', 'direccion'], ['#gIg', 'instagram'], ['#gTel', 'telefono'], ['#gWa', 'whatsapp'], ['#gCuit', 'cuit'], ['#gIva', 'iva'], ['#gPie', 'pie']].forEach(([s, k]) => { $(s).value = config[k] || ''; });
   $('#gListas').innerHTML = config.listas.map((l, k) => `<label>Nombre de la lista ${k + 1}</label><input data-lista="${k}" value="${esc(l)}">`).join('');
   const cats = await srv.categorias();
   $('#gCats').innerHTML = cats.length ? `<table class="grid">${cats.map(c => `<tr><td>${esc(c)}</td><td class="num">${items.filter(i => i.categoria === c).length} art.</td>
@@ -557,7 +559,8 @@ async function renderConfig() {
     : '<tr><td colspan="3" class="empty">Sin usuarios (no se pide clave)</td></tr>';
 }
 $('#gSave').onclick = async () => {
-  await run(() => srv.setConfig({ negocio: $('#gNeg').value, listas: $$('[data-lista]').map(i => i.value) })); toast('Guardado'); refresh();
+  await run(() => srv.setConfig({ negocio: $('#gNeg').value, direccion: $('#gDir').value, instagram: $('#gIg').value, telefono: $('#gTel').value,
+    whatsapp: $('#gWa').value, cuit: $('#gCuit').value, iva: $('#gIva').value, pie: $('#gPie').value, listas: $$('[data-lista]').map(i => i.value) })); toast('Guardado'); refresh();
 };
 $('#gCats').onclick = async e => {
   const c = e.target.dataset.ren; if (!c) return;
