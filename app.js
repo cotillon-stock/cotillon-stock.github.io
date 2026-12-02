@@ -1,6 +1,7 @@
 // Pantallas del sistema (programa de PC y versión web)
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
+const sinAcentos = t => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 const money = n => '$ ' + Number(n || 0).toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const srv = window.api; // (no usar el nombre "api": el programa de PC ya lo define)
@@ -29,8 +30,8 @@ function printHTML(html) { $('#printArea').innerHTML = html; setTimeout(() => wi
 function autocomplete(input, box, onPick) {
   let sel = 0, res = [];
   const show = () => {
-    const q = input.value.trim().toLowerCase();
-    res = !q ? [] : items.filter(i => i.nombre.toLowerCase().includes(q) || i.codigo.toLowerCase().includes(q)).slice(0, 12);
+    const q = sinAcentos(input.value.trim());
+    res = !q ? [] : items.filter(i => sinAcentos(i.nombre).includes(q) || i.codigo.toLowerCase().includes(q)).slice(0, 12);
     sel = 0;
     box.innerHTML = res.map((i, k) => `<div data-k="${k}" class="${k === 0 ? 'sel' : ''}"><span>${esc(i.nombre)} <small>${esc(i.codigo)}</small></span><small>stock ${i.stock}</small></div>`).join('');
     box.classList.toggle('show', res.length > 0);
@@ -77,32 +78,33 @@ async function refresh() {
 }
 function refreshTab() {
   ({ articulos: renderArticulos, vender: renderCart, ingresos: () => renderMov('ingreso'), egresos: () => renderMov('egreso'),
-    ventas: renderVentas, remitos: () => window.renderRemitos(), caja: renderCaja, etiquetas: renderEtiquetas, config: renderConfig })[tab]();
+    ventas: renderVentas, remitos: () => window.renderRemitos(), presupuestos: () => window.renderPresupuestos(), clientes: () => window.renderClientes(), caja: renderCaja, etiquetas: renderEtiquetas, config: renderConfig })[tab]();
 }
 window.refresh = refresh; window.toast = toast;
 
 // ================= ARTÍCULOS =================
 let sortK = 'nombre', sortDir = 1;
 function renderArticulos() {
-  const q = $('#aQ').value.trim().toLowerCase(), cat = $('#aCat').value, low = $('#aLow').checked, L = +$('#aLista').value || 0;
+  const q = sinAcentos($('#aQ').value.trim()), cat = $('#aCat').value, low = $('#aLow').checked, L = +$('#aLista').value || 0;
   const cats = [...new Set(items.map(i => i.categoria).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'es'));
   $('#aCat').innerHTML = '<option value="">Todas las categorías</option>' + cats.map(c => `<option ${c === cat ? 'selected' : ''}>${esc(c)}</option>`).join('');
   $('#aPrecioTh').textContent = config.listas[L];
-  let rows = items.filter(i => (!q || [i.nombre, i.codigo, i.categoria].some(v => v.toLowerCase().includes(q))) && (!cat || i.categoria === cat) && (!low || i.stock <= i.stockMin));
+  let rows = items.filter(i => (!q || [i.nombre, i.codigo, i.categoria].some(v => sinAcentos(v).includes(q))) && (!cat || i.categoria === cat) && (!low || i.stock <= i.stockMin));
   const val = i => sortK === 'precio' ? i.precios[L] : i[sortK];
   rows.sort((a, b) => { const x = val(a), y = val(b); return (typeof x === 'number' ? x - y : String(x).localeCompare(String(y), 'es')) * sortDir; });
   const adm = isAdmin();
   $('#aBody').innerHTML = rows.length ? rows.map(i => `
     <tr class="${i.stock <= i.stockMin ? 'low' : ''}">
       <td><img class="thumb" src="${i.foto || SIN_FOTO}" alt="Ver ${esc(i.nombre)}" title="Ver ficha" data-card="${i.id}"></td>
-      <td>${esc(i.codigo)}</td><td>${esc(i.nombre)}</td><td>${esc(i.categoria)}</td>
+      <td>${esc(i.codigo)}</td><td>${esc(i.nombre)}${i.componentes && i.componentes.length ? ' <span class="tag-combo">🎁 combo</span>' : ''}</td><td>${esc(i.categoria)}</td>
       ${adm ? `<td class="num">${money(i.costo)}</td>` : ''}
       <td class="num">${money(i.precios[L])}</td><td class="num stk">${i.stock}</td>
-      <td class="acts">${adm ? `<button class="sm" data-adj="${i.id}">± Stock</button><button class="sm" data-edit="${i.id}">Editar</button><button class="danger sm" data-del="${i.id}">Borrar</button>`
+      <td class="acts">${adm ? `${i.componentes && i.componentes.length ? '' : `<button class="sm" data-adj="${i.id}">± Stock</button>`}<button class="sm" data-edit="${i.id}">Editar</button><button class="danger sm" data-del="${i.id}">Borrar</button>`
         : `<button class="sm" data-ver="${i.id}">Ver precios</button>`}</td></tr>`).join('')
     : `<tr><td colspan="8" class="empty">${items.length ? 'No hay artículos que coincidan.' : 'Todavía no hay artículos. Tocá “+ Nuevo artículo”.'}</td></tr>`;
   const lowN = items.filter(i => i.stock <= i.stockMin).length;
-  const vc = items.reduce((s, i) => s + Math.max(0, i.stock) * i.costo, 0), vv = items.reduce((s, i) => s + Math.max(0, i.stock) * i.precios[0], 0);
+  const reales = items.filter(i => !(i.componentes && i.componentes.length)); // los combos no suman: su stock son los componentes
+  const vc = reales.reduce((s, i) => s + Math.max(0, i.stock) * i.costo, 0), vv = reales.reduce((s, i) => s + Math.max(0, i.stock) * i.precios[0], 0);
   $('#aStats').textContent = `${items.length} artículos · ${lowN} con stock bajo` + (adm ? ` · Stock a costo ${money(vc)} · a venta ${money(vv)}` : '');
 }
 ['#aQ', '#aCat', '#aLow', '#aLista'].forEach(s => $(s).addEventListener(s === '#aQ' ? 'input' : 'change', renderArticulos));
@@ -114,6 +116,7 @@ $('#aBody').onclick = e => {
   if (b.dataset.edit) editItem(id); else if (b.dataset.del) delItem(id); else if (b.dataset.adj) adjItem(id); else verPrecios(id);
 };
 $('#aNuevo').onclick = () => editItem(null);
+$('#aPedido').onclick = () => window.pedidoProveedores();
 
 const SIN_FOTO = 'sin-foto.svg';
 function verFicha(id) {
@@ -129,11 +132,13 @@ function verFicha(id) {
         ${adm ? `<tr><td>Costo</td><td class="num">${money(i.costo)}${i.costo > 0 && i.precios[0] > 0 ? ` <small class="hint">(ganancia ${Math.round((i.precios[0] / i.costo - 1) * 100)}%)</small>` : ''}</td></tr>` : ''}
         <tr><td>Stock</td><td class="num${low ? ' ficha-low' : ''}"><b>${i.stock}</b>${low ? ' · bajo' : ''}</td></tr>
         <tr><td>Stock mínimo</td><td class="num">${i.stockMin}</td></tr>
+        ${i.proveedor && adm ? `<tr><td>Proveedor</td><td class="num">${esc(i.proveedor)}</td></tr>` : ''}
       </table>
+      ${i.componentes && i.componentes.length ? `<p><b>🎁 Combo con:</b> ${i.componentes.map(c => { const x = items.find(y => y.id === c.id); return `${c.cant} x ${esc(x ? x.nombre : '(borrado)')}`; }).join(', ')}</p>` : ''}
       ${i.obs ? `<p class="ficha-obs">${esc(i.obs)}</p>` : ''}
       ${adm ? `<p class="hint">Último ingreso: ${i.ultIngreso || '—'} · Último egreso: ${i.ultEgreso || '—'}</p>` : ''}
     </div>
-    <div class="foot">${adm ? '<button class="sm" data-f="adj">± Stock</button><button class="sm" data-f="edit">Editar</button>' : ''}<button class="btn" data-close autofocus>Cerrar</button></div>
+    <div class="foot">${adm ? `${i.componentes && i.componentes.length ? '' : '<button class="sm" data-f="adj">± Stock</button>'}<button class="sm" data-f="edit">Editar</button>` : ''}<button class="btn" data-close autofocus>Cerrar</button></div>
   </div>`, 'wide');
   d.querySelectorAll('[data-f]').forEach(b => b.onclick = () => { d.close(); (b.dataset.f === 'edit' ? editItem : adjItem)(id); });
 }
@@ -157,17 +162,24 @@ function resizeImage(file) {
 }
 
 function editItem(id) {
-  const i = id ? items.find(x => x.id === id) : { codigo: '', nombre: '', categoria: $('#aCat').value, costo: 0, precios: [0, 0, 0, 0], stock: 0, stockMin: 0, obs: '', foto: '' };
+  const i = id ? items.find(x => x.id === id) : { codigo: '', nombre: '', categoria: $('#aCat').value, proveedor: '', costo: 0, precios: [0, 0, 0, 0], stock: 0, stockMin: 0, obs: '', foto: '' };
   const cats = [...new Set(items.map(x => x.categoria).filter(Boolean))];
   const d = modal(`<form method="dialog">
     <h2>${id ? 'Modificar artículo' : 'Nuevo artículo'}</h2>
     <div class="row"><div><label>Código</label><input name="codigo" value="${esc(i.codigo)}" placeholder="Opcional (o pasá el lector)"></div>
       <div><label>Categoría / rubro</label><input name="categoria" list="dlCats" value="${esc(i.categoria)}"><datalist id="dlCats">${cats.map(c => `<option value="${esc(c)}">`).join('')}</datalist></div></div>
     <label>Descripción *</label><input name="nombre" required value="${esc(i.nombre)}">
+    <label>Proveedor</label><input name="proveedor" list="dlProv" value="${esc(i.proveedor || '')}" placeholder="Opcional"><datalist id="dlProv"></datalist>
     <div class="row"><div><label>Precio de costo</label><input name="costo" type="number" step="0.01" min="0" value="${i.costo}"></div>
       <div><label>Stock ${id ? 'actual' : 'inicial'}</label><input name="stock" type="number" step="1" value="${i.stock}"></div>
       <div><label>Stock mínimo</label><input name="stockMin" type="number" step="1" min="0" value="${i.stockMin}"></div></div>
     <div class="row">${config.listas.map((l, k) => `<div><label>${esc(l)}${k === 0 ? ' *' : ''}</label><input name="p${k}" type="number" step="0.01" min="0" value="${i.precios[k] || ''}" ${k === 0 ? 'required' : ''}><span class="marg" data-m="${k}"></span></div>`).join('')}</div>
+    <label class="chk"><input type="checkbox" id="fCombo" ${i.componentes && i.componentes.length ? 'checked' : ''}> 🎁 Es un combo / kit (se arma con otros artículos)</label>
+    <div id="fComboBox" class="combo-box hide">
+      <div class="ac"><input id="fCQ" placeholder="Agregar artículo al combo…" autocomplete="off"><div class="ac-list" id="fCAc"></div></div>
+      <table class="grid"><tbody id="fCB"></tbody></table>
+      <p class="hint" id="fCInfo"></p>
+    </div>
     <label>Observaciones</label><textarea name="obs" rows="2">${esc(i.obs)}</textarea>
     <label>Foto</label>
     <div class="foto-box"><img id="fImg" src="${i.foto || SIN_FOTO}" alt="">
@@ -177,14 +189,42 @@ function editItem(id) {
     <div class="foot"><button type="button" class="sm" data-close>Cancelar</button><button class="btn">Guardar</button></div>
   </form>`, 'wide');
   const f = d.querySelector('form'); let foto = i.foto;
+  if (srv.proveedores) srv.proveedores().then(ps => { d.querySelector('#dlProv').innerHTML = ps.map(p => `<option value="${esc(p.nombre)}">`).join(''); }).catch(() => {});
   const margen = () => { const c = +f.costo.value; d.querySelectorAll('[data-m]').forEach(s => { const p = +f['p' + s.dataset.m].value; s.textContent = c > 0 && p > 0 ? `ganancia ${Math.round((p / c - 1) * 100)}%` : ''; }); };
   f.addEventListener('input', margen); margen();
+  // Combo: componentes
+  let comps = (i.componentes || []).map(c => ({ ...c }));
+  const pintarCombo = () => {
+    const on = d.querySelector('#fCombo').checked;
+    d.querySelector('#fComboBox').classList.toggle('hide', !on);
+    f.stock.disabled = on; f.costo.readOnly = on;
+    if (!on) return;
+    d.querySelector('#fCB').innerHTML = comps.length ? comps.map((c, k) => { const x = items.find(y => y.id === c.id);
+      return `<tr><td>${esc(x ? x.nombre : '(borrado)')}</td><td class="num" style="width:110px"><input type="number" min="1" step="1" value="${c.cant}" data-cc="${k}"></td>
+        <td class="acts" style="width:50px"><button type="button" class="sm" data-cx="${k}">✕</button></td></tr>`; }).join('')
+      : '<tr><td class="empty">Agregá los artículos que forman el combo</td></tr>';
+    const costo = comps.reduce((t, c) => { const x = items.find(y => y.id === c.id); return t + (x ? x.costo * c.cant : 0); }, 0);
+    const stock = comps.length ? Math.max(0, Math.min(...comps.map(c => { const x = items.find(y => y.id === c.id); return x ? Math.floor(x.stock / c.cant) : 0; }))) : 0;
+    f.costo.value = Core.r2(costo); margen();
+    d.querySelector('#fCInfo').textContent = `Costo (suma de componentes): ${money(costo)} · Se pueden armar: ${stock}. Al venderlo se descuenta el stock de cada componente.`;
+  };
+  d.querySelector('#fCombo').onchange = pintarCombo;
+  autocomplete(d.querySelector('#fCQ'), d.querySelector('#fCAc'), x => {
+    if (x.id === id) return toast('El combo no puede contenerse a sí mismo');
+    if (x.componentes && x.componentes.length) return toast('Ese artículo ya es un combo');
+    const c = comps.find(y => y.id === x.id); if (c) c.cant++; else comps.push({ id: x.id, cant: 1 }); pintarCombo();
+  });
+  d.querySelector('#fCB').addEventListener('change', e => { const k = e.target.dataset.cc; if (k !== undefined) { comps[k].cant = Math.max(1, parseInt(e.target.value, 10) || 1); pintarCombo(); } });
+  d.querySelector('#fCB').onclick = e => { const k = e.target.dataset.cx; if (k !== undefined) { comps.splice(+k, 1); pintarCombo(); } };
+  pintarCombo();
   d.querySelector('#fFile').onchange = async e => { const file = e.target.files[0]; if (!file) return; try { foto = await resizeImage(file); d.querySelector('#fImg').src = foto; } catch (er) { fail(er); } };
   d.querySelector('#fQuitar').onclick = () => { foto = ''; d.querySelector('#fImg').src = SIN_FOTO; };
   f.onsubmit = async e => {
     e.preventDefault();
     const it = { codigo: f.codigo.value.trim(), nombre: f.nombre.value.trim(), categoria: f.categoria.value.trim(), costo: f.costo.value,
-      precios: [0, 1, 2, 3].map(k => f['p' + k].value), stock: f.stock.value, stockMin: f.stockMin.value, obs: f.obs.value, foto };
+      precios: [0, 1, 2, 3].map(k => f['p' + k].value), stock: f.stock.value, stockMin: f.stockMin.value, obs: f.obs.value, proveedor: f.proveedor.value.trim(), foto,
+      componentes: d.querySelector('#fCombo').checked ? comps : [] };
+    if (d.querySelector('#fCombo').checked && !comps.length) { d.querySelector('#fErr').textContent = 'Agregá los artículos que forman el combo'; return; }
     try { if (id) await srv.update({ ...it, id }); else await srv.add(it); d.close(); toast(id ? 'Artículo modificado' : 'Artículo agregado'); refresh(); }
     catch (er) { d.querySelector('#fErr').textContent = er.message; }
   };
@@ -246,6 +286,7 @@ $('#aPrint').onclick = () => {
 
 // ================= VENDER =================
 let cart = LS.get('cs-cart') || [];
+let ventaCliente = null, ventaPresupuesto = null;
 const saveCart = () => LS.set('cs-cart', cart);
 autocomplete($('#vQ'), $('#vAc'), it => {
   const L = +$('#vLista').value || 0, c = cart.find(x => x.id === it.id);
@@ -256,8 +297,9 @@ autocomplete($('#vQ'), $('#vAc'), it => {
 $('#vLista').onchange = () => { const L = +$('#vLista').value; cart.forEach(c => { const it = items.find(i => i.id === c.id); if (it) c.precio = it.precios[L]; }); saveCart(); renderCart(); };
 function totales() {
   const sub = Core.r2(cart.reduce((s, c) => s + c.cant * c.precio, 0)), pct = +$('#vPct').value || 0, aj = Core.r2(sub * pct / 100), tot = Core.r2(sub + aj);
-  const tar = Math.min(+$('#vTar').value || 0, tot), falta = Core.r2(tot - tar), ef = $('#vEf').value === '' ? falta : +$('#vEf').value;
-  return { sub, pct, aj, tot, tar, falta, ef, vuelto: Core.r2(ef - falta) };
+  const tar = Math.min(+$('#vTar').value || 0, tot), cta = ventaCliente ? Math.min(+$('#vCta').value || 0, Core.r2(tot - tar)) : 0;
+  const falta = Core.r2(tot - tar - cta), ef = $('#vEf').value === '' ? falta : +$('#vEf').value;
+  return { sub, pct, aj, tot, tar, cta, falta, ef, vuelto: Core.r2(ef - falta) };
 }
 function renderCart() {
   $('#vBody').innerHTML = cart.length ? cart.map((c, k) => `<tr>
@@ -278,16 +320,36 @@ $('#vBody').addEventListener('change', e => {
   saveCart(); renderCart();
 });
 $('#vBody').onclick = e => { const k = e.target.dataset.quitar; if (k !== undefined) { cart.splice(+k, 1); saveCart(); renderCart(); } };
-['#vPct', '#vTar', '#vEf'].forEach(s => $(s).addEventListener('input', renderCart));
+['#vPct', '#vTar', '#vEf', '#vCta'].forEach(s => $(s).addEventListener('input', renderCart));
 $('#vCancelar').onclick = () => { if (cart.length && !confirm('¿Cancelar la venta en curso?')) return; resetVenta(); };
-function resetVenta() { cart = []; saveCart(); $('#vPct').value = 0; $('#vTar').value = ''; $('#vEf').value = ''; renderCart(); $('#vQ').focus(); }
+function resetVenta() { cart = []; ventaPresupuesto = null; saveCart(); $('#vPct').value = 0; $('#vTar').value = ''; $('#vEf').value = ''; elegirCliente(null); renderCart(); $('#vQ').focus(); }
+// Cliente de la venta (para dejar a cuenta corriente)
+function elegirCliente(c) {
+  ventaCliente = c; $('#vCta').value = ''; $('#vCli').value = '';
+  $('#vCli').parentElement.classList.toggle('hide', !!c); $('#vCliSel').classList.toggle('hide', !c); $('#vCtaBox').classList.toggle('hide', !c);
+  $('#vCliSel').innerHTML = c ? `<div class="row2"><span>👤 <b>${esc(c.nombre)}</b>${c.saldo > 0 ? ` <small style="color:var(--red)">debe ${money(c.saldo)}</small>` : ''}</span><button type="button" class="sm" id="vCliX">✕</button></div>` : '';
+  if (c) $('#vCliX').onclick = () => { elegirCliente(null); renderCart(); };
+}
+// Presupuesto → venta: carga los artículos (con los precios del presupuesto) y el cliente en Vender
+window.ventaDesdePresupuesto = async r => {
+  if (cart.length && !confirm('Hay una venta en curso. ¿Reemplazarla por el presupuesto?')) return;
+  cart = r.lineas.filter(l => items.some(i => i.id === l.itemId)).map(l => ({ id: l.itemId, nombre: l.nombre, cant: l.cant, precio: l.precio }));
+  if (cart.length < r.lineas.length) toast('Algunos artículos del presupuesto ya no existen');
+  saveCart(); $('#vLista').value = r.lista || 0;
+  const c = (await srv.clientes()).find(x => x.id === r.clienteId);
+  go('vender'); elegirCliente(c || null); ventaPresupuesto = r.numero; renderCart();
+  toast(`Presupuesto N° ${r.numero} cargado: revisá y cobrá`);
+};
+if (window.clienteAC) clienteAC($('#vCli'), $('#vCliAc'), c => { elegirCliente(c); renderCart(); });
+$('#vCtaTodo').onclick = () => { const t = totales(); $('#vCta').value = Core.r2(t.tot - t.tar); $('#vEf').value = ''; renderCart(); };
 $('#vCobrar').onclick = async () => {
   if (!cart.length) return;
   const t = totales();
   if (t.vuelto < 0) return toast('Falta cobrar ' + money(-t.vuelto));
   try {
     const v = await srv.registrarVenta({ lista: +$('#vLista').value || 0, lineas: cart.map(c => ({ id: c.id, cant: c.cant, precio: c.precio })),
-      ajustePct: t.pct, tarjeta: t.tar, efectivo: $('#vEf').value === '' ? '' : t.ef, usuario: nombreUsuario() });
+      ajustePct: t.pct, tarjeta: t.tar, efectivo: $('#vEf').value === '' ? '' : t.ef, usuario: nombreUsuario(),
+      clienteId: ventaCliente ? ventaCliente.id : null, ctaCte: t.cta, presupuesto: ventaPresupuesto });
     resetVenta(); await refresh(); mostrarVenta(v, true);
   } catch (e) { fail(e); }
 };
@@ -299,6 +361,8 @@ function ticketHTML(v) {
     <table><tr><td>Subtotal</td><td style="text-align:right">${money(v.subtotal)}</td></tr>
     ${v.ajuste ? `<tr><td>${v.ajuste < 0 ? 'Descuento' : 'Recargo'} ${Math.abs(v.ajustePct)}%</td><td style="text-align:right">${money(v.ajuste)}</td></tr>` : ''}
     <tr><td><b>TOTAL</b></td><td style="text-align:right"><b>${money(v.total)}</b></td></tr>
+    ${v.clienteNombre ? `<tr><td colspan="2">Cliente: ${esc(v.clienteNombre)}</td></tr>` : ''}
+    ${v.ctaCte ? `<tr><td>A cuenta corriente</td><td style="text-align:right">${money(v.ctaCte)}</td></tr>` : ''}
     ${v.tarjeta ? `<tr><td>Tarjeta/transf.</td><td style="text-align:right">${money(v.tarjeta)}</td></tr>` : ''}
     ${v.efectivo ? `<tr><td>Efectivo</td><td style="text-align:right">${money(v.efectivoRecibido)}</td></tr><tr><td>Vuelto</td><td style="text-align:right">${money(v.vuelto)}</td></tr>` : ''}
     </table><hr><div class="c">¡Gracias por su compra!</div>${v.anulada ? '<div class="c"><b>*** ANULADA ***</b></div>' : ''}</div>`;
@@ -308,7 +372,7 @@ function mostrarVenta(v, recien) {
     ${recien && v.vuelto ? `<div class="cards"><div class="k hl"><span>Vuelto</span><b>${money(v.vuelto)}</b></div></div>` : ''}
     <table class="grid"><thead><tr><th>Artículo</th><th class="num">Cant.</th><th class="num">Precio</th><th class="num">Importe</th></tr></thead>
     <tbody>${v.lineas.map(l => `<tr><td>${esc(l.nombre)}</td><td class="num">${l.cant}</td><td class="num">${money(l.precio)}</td><td class="num">${money(l.importe)}</td></tr>`).join('')}</tbody></table>
-    <p>Total <b>${money(v.total)}</b> · ${esc(v.fecha)}${v.usuario ? ' · ' + esc(v.usuario) : ''}${isAdmin() ? ` · Ganancia ${money(v.total - v.costo)}` : ''}</p>
+    <p>Total <b>${money(v.total)}</b>${v.clienteNombre ? ' · 👤 ' + esc(v.clienteNombre) : ''}${v.ctaCte ? ' · a cuenta ' + money(v.ctaCte) : ''} · ${esc(v.fecha)}${v.usuario ? ' · ' + esc(v.usuario) : ''}${isAdmin() ? ` · Ganancia ${money(v.total - v.costo)}` : ''}</p>
     <div class="foot">${!recien && !v.anulada && isAdmin() ? '<button class="danger" id="vAnular">Anular venta</button>' : ''}
       <button class="ghost" id="vTicket">🖨️ Imprimir comprobante</button><button class="btn" data-close>Cerrar</button></div></div>`, 'wide');
   d.querySelector('#vTicket').onclick = () => printHTML(ticketHTML(v));

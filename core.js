@@ -49,8 +49,8 @@
 
   // ---------- base de datos ----------
   function nuevaDB() {
-    return { version: 2, nextId: 1, items: [], ventas: [], movs: [], caja: [], usuarios: [], hist: [], remitos: [],
-      seq: { venta: 1, ingreso: 1, egreso: 1, caja: 1, remito: 1 },
+    return { version: 2, nextId: 1, items: [], ventas: [], movs: [], caja: [], usuarios: [], hist: [], remitos: [], presupuestos: [], clientes: [], cc: [], proveedores: [],
+      seq: { venta: 1, ingreso: 1, egreso: 1, caja: 1, remito: 1, presupuesto: 1, cliente: 1, cc: 1, proveedor: 1 },
       config: { negocio: 'Papel Picado', listas: ['Lista 1', 'Lista 2', 'Lista 3', 'Lista 4'] } };
   }
 
@@ -58,7 +58,7 @@
   function migrate(db) {
     const base = nuevaDB();
     if (!db || typeof db !== 'object') db = base;
-    for (const k of ['items', 'ventas', 'movs', 'caja', 'usuarios', 'hist', 'remitos']) if (!Array.isArray(db[k])) db[k] = [];
+    for (const k of ['items', 'ventas', 'movs', 'caja', 'usuarios', 'hist', 'remitos', 'presupuestos', 'clientes', 'cc', 'proveedores']) if (!Array.isArray(db[k])) db[k] = [];
     db.seq = { ...base.seq, ...(db.seq || {}) };
     db.config = { ...base.config, ...(db.config || {}) };
     if (!Array.isArray(db.config.listas) || db.config.listas.length !== NLISTAS) db.config.listas = base.config.listas;
@@ -76,7 +76,8 @@
     return {
       id, codigo: String(it.codigo ?? '').trim(), nombre: String(it.nombre ?? '').trim(), categoria: String(it.categoria ?? '').trim(),
       costo: r2(it.costo), precios, precio: precios[0], stock: int(it.stock), stockMin: int(it.stockMin),
-      obs: String(it.obs ?? ''), foto: String(it.foto ?? ''), ultIngreso: it.ultIngreso || '', ultEgreso: it.ultEgreso || ''
+      obs: String(it.obs ?? ''), proveedor: String(it.proveedor ?? '').trim(),
+      componentes: (Array.isArray(it.componentes) ? it.componentes : []).map(c => ({ id: int(c.id), cant: int(c.cant) })).filter(c => c.id && c.cant > 0), foto: String(it.foto ?? ''), ultIngreso: it.ultIngreso || '', ultEgreso: it.ultEgreso || ''
     };
   }
 
@@ -86,10 +87,26 @@
   function checkCodigo(db, codigo, id) {
     if (codigo && db.items.some(x => x.id !== id && x.codigo.toLowerCase() === codigo.toLowerCase())) err(`Ya existe un artículo con el código ${codigo}`);
   }
-  function list(db) { return db.items; }
+  // ---- Combos / kits: artículo armado con otros. Su stock sale de los componentes y al venderlo se descuentan ellos. ----
+  const esCombo = i => i.componentes && i.componentes.length > 0;
+  function comboStock(db, i) {
+    return Math.max(0, Math.min(...i.componentes.map(c => { const x = db.items.find(y => y.id === c.id); return x ? Math.floor(x.stock / c.cant) : 0; })));
+  }
+  function comboCosto(db, i) { return r2(i.componentes.reduce((t, c) => { const x = db.items.find(y => y.id === c.id); return t + (x ? x.costo * c.cant : 0); }, 0)); }
+  function checkCombo(db, n) {
+    if (!esCombo(n)) return;
+    n.componentes.forEach(c => {
+      const x = db.items.find(y => y.id === c.id) || err('Un componente del combo ya no existe');
+      if (x.id === n.id) err('El combo no puede contenerse a sí mismo');
+      if (esCombo(x)) err(`"${x.nombre}" es un combo: no se puede usar como componente`);
+    });
+    if (db.items.some(i => esCombo(i) && i.componentes.some(c => c.id === n.id))) err('Este artículo es parte de un combo: no puede ser combo');
+    n.stock = 0; n.costo = comboCosto(db, n);
+  }
+  function list(db) { return db.items.map(i => esCombo(i) ? { ...i, stock: comboStock(db, i), costo: comboCosto(db, i) } : i); }
   function add(db, it) {
     if (!String(it.nombre || '').trim()) err('Falta el nombre');
-    const n = fixItem(db.nextId, it); checkCodigo(db, n.codigo, n.id);
+    const n = fixItem(db.nextId, it); checkCodigo(db, n.codigo, n.id); checkCombo(db, n);
     db.nextId++; db.items.push(n); return n;
   }
   // Modifica solo los datos que vienen (la versión de celular no manda costo, fotos, etc.)
@@ -97,13 +114,18 @@
     const cur = getItem(db, it.id);
     const merged = { ...cur, ...it };
     if (it.precio !== undefined && it.precios === undefined) merged.precios = [it.precio, ...cur.precios.slice(1)];
-    const n = fixItem(cur.id, merged); checkCodigo(db, n.codigo, n.id);
+    const n = fixItem(cur.id, merged); checkCodigo(db, n.codigo, n.id); checkCombo(db, n);
     Object.assign(cur, n); return cur;
   }
-  function remove(db, id) { db.items = db.items.filter(x => x.id !== id); return true; }
+  function remove(db, id) {
+    const combo = db.items.find(i => esCombo(i) && i.componentes.some(c => c.id === id));
+    if (combo) err(`Es parte del combo "${combo.nombre}": primero sacalo del combo`);
+    db.items = db.items.filter(x => x.id !== id); return true;
+  }
   // Ajuste rápido de stock (botones + / −)
   function adjust(db, id, delta) {
     const it = getItem(db, id); delta = int(delta); if (!delta) return it;
+    if (esCombo(it)) err('Es un combo: su stock sale de los componentes');
     const tipo = delta > 0 ? 'ingreso' : 'egreso';
     db.movs.push({ id: db.seq[tipo]++, tipo, fecha: ahora(), comprobante: '', detalle: 'Ajuste rápido', usuario: '',
       lineas: [{ itemId: it.id, codigo: it.codigo, nombre: it.nombre, cant: Math.abs(delta), costo: it.costo }] });
@@ -166,6 +188,7 @@
       detalle: String(o.detalle || ''), usuario: String(o.usuario || ''), lineas: [] };
     for (const l of lineas) {
       const it = getItem(db, l.id), cant = int(l.cant);
+      if (esCombo(it)) err(`"${it.nombre}" es un combo: cargá sus componentes`);
       if (tipo === 'ingreso') {
         it.stock += cant; it.ultIngreso = mov.fecha.slice(0, 10);
         if (l.costo !== undefined && l.costo !== '' && Number(l.costo) > 0) it.costo = r2(l.costo);
@@ -189,7 +212,9 @@
     const v = { numero: 0, fecha: ahora(), lista, listaNombre: db.config.listas[lista] || '', usuario: String(o.usuario || ''), lineas: [], anulada: false };
     for (const l of lineas) {
       const it = getItem(db, l.id), cant = int(l.cant), precio = r2(l.precio ?? it.precios[lista]);
-      v.lineas.push({ itemId: it.id, codigo: it.codigo, nombre: it.nombre, cant, precio, costo: it.costo, importe: r2(cant * precio) });
+      const ln = { itemId: it.id, codigo: it.codigo, nombre: it.nombre, cant, precio, costo: esCombo(it) ? comboCosto(db, it) : it.costo, importe: r2(cant * precio) };
+      if (esCombo(it)) ln.componentes = it.componentes.map(c => ({ itemId: c.id, cant: c.cant }));
+      v.lineas.push(ln);
     }
     v.subtotal = r2(v.lineas.reduce((s, l) => s + l.importe, 0));
     v.ajustePct = Number(o.ajustePct) || 0;
@@ -197,18 +222,32 @@
     v.total = r2(v.subtotal + v.ajuste);
     v.costo = r2(v.lineas.reduce((s, l) => s + l.cant * l.costo, 0));
     v.tarjeta = r2(Math.min(Math.max(0, Number(o.tarjeta) || 0), v.total));
-    const falta = r2(v.total - v.tarjeta);
+    v.ctaCte = r2(Math.min(Math.max(0, Number(o.ctaCte) || 0), v.total - v.tarjeta));
+    const cli = o.clienteId ? getCliente(db, o.clienteId) : null;
+    if (v.ctaCte > 0 && !cli) err('Para dejar a cuenta corriente elegí un cliente');
+    if (cli) { v.clienteId = cli.id; v.clienteNombre = cli.nombre; }
+    const falta = r2(v.total - v.tarjeta - v.ctaCte);
     v.efectivoRecibido = r2(o.efectivo === undefined || o.efectivo === '' || o.efectivo === null ? falta : o.efectivo);
     if (v.efectivoRecibido < falta - 0.001) err(`Falta cobrar $ ${r2(falta - v.efectivoRecibido)}`);
     v.efectivo = falta; v.vuelto = r2(v.efectivoRecibido - falta);
-    v.lineas.forEach(l => { const it = getItem(db, l.itemId); it.stock -= l.cant; it.ultEgreso = hoy(); });
+    v.lineas.forEach(l => (l.componentes || [{ itemId: l.itemId, cant: 1 }]).forEach(c => {
+      const it = db.items.find(x => x.id === c.itemId); if (it) { it.stock -= l.cant * c.cant; it.ultEgreso = hoy(); }
+    }));
     v.numero = db.seq.venta++;
+    const pres = o.presupuesto ? db.presupuestos.find(p => p.numero === int(o.presupuesto)) : null;
+    if (pres) { pres.venta = v.numero; v.presupuesto = pres.numero; }
+    if (v.ctaCte > 0) ccNuevo(db, { clienteId: cli.id, tipo: 'cargo', monto: v.ctaCte, detalle: `Venta N° ${v.numero}`, venta: v.numero, usuario: v.usuario });
     db.ventas.push(v); return v;
   }
   function anularVenta(db, numero) {
     const v = db.ventas.find(x => x.numero === numero) || err('No existe esa venta');
     if (v.anulada) err('La venta ya estaba anulada');
-    v.lineas.forEach(l => { const it = db.items.find(x => x.id === l.itemId); if (it) it.stock += l.cant; });
+    v.lineas.forEach(l => (l.componentes || [{ itemId: l.itemId, cant: 1 }]).forEach(c => {
+      const it = db.items.find(x => x.id === c.itemId); if (it) it.stock += l.cant * c.cant;
+    }));
+    db.cc.filter(m => m.venta === v.numero && !m.anulado).forEach(m => { m.anulado = true; m.anuladoFecha = ahora(); });
+    const pres = v.presupuesto && db.presupuestos.find(p => p.numero === v.presupuesto);
+    if (pres) pres.venta = null; // el presupuesto vuelve a quedar pendiente
     v.anulada = true; v.anuladaFecha = ahora(); return v;
   }
   function ventas(db, o = {}) {
@@ -216,7 +255,7 @@
     const ok = vs.filter(v => !v.anulada);
     const sum = f => r2(ok.reduce((s, v) => s + f(v), 0));
     return { ventas: vs, totales: { cantidad: ok.length, unidades: sum(v => v.lineas.reduce((s, l) => s + l.cant, 0)),
-      total: sum(v => v.total), costo: sum(v => v.costo), ganancia: sum(v => v.total - v.costo), efectivo: sum(v => v.efectivo), tarjeta: sum(v => v.tarjeta) } };
+      total: sum(v => v.total), ctaCte: sum(v => v.ctaCte || 0), costo: sum(v => v.costo), ganancia: sum(v => v.total - v.costo), efectivo: sum(v => v.efectivo), tarjeta: sum(v => v.tarjeta) } };
   }
   function masVendidos(db, o = {}) {
     const m = new Map();
@@ -261,7 +300,7 @@
   function valorizacion(db) {
     const porCat = {};
     let costo = 0, venta = 0, unidades = 0;
-    db.items.forEach(i => {
+    db.items.filter(i => !esCombo(i)).forEach(i => {
       const q = Math.max(0, i.stock), c = r2(q * i.costo), v = r2(q * i.precios[0]);
       costo += c; venta += v; unidades += q;
       const k = i.categoria || 'Sin categoría', x = porCat[k] || (porCat[k] = { categoria: k, unidades: 0, costo: 0, venta: 0 });
@@ -374,30 +413,132 @@
   }
 
   // Operaciones que se pueden llamar desde la pantalla. "lee" = no modifican datos.
-  // ---- Remitos (no mueven stock: es el comprobante que acompaña la mercadería) ----
-  function remitoCrear(db, o) {
+  // ---- Clientes y cuenta corriente ----
+  // Saldo = cargos (lo que debe) − pagos. Un pago en efectivo entra a la caja del día.
+  const str = x => String(x ?? '').trim();
+  const sinAc = t => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  function getCliente(db, id) { return db.clientes.find(c => c.id === int(id) && !c.borrado) || err('No existe ese cliente'); }
+  function saldo(db, id) { return r2(db.cc.filter(m => m.clienteId === id && !m.anulado).reduce((t, m) => t + (m.tipo === 'cargo' ? m.monto : -m.monto), 0)); }
+  function clienteGuardar(db, o) {
+    const nombre = str(o.nombre); if (!nombre) err('Falta el nombre del cliente');
+    const datos = { nombre, telefono: str(o.telefono), direccion: str(o.direccion), cuit: str(o.cuit), obs: str(o.obs) };
+    if (o.id) { const c = getCliente(db, o.id); Object.assign(c, datos); return c; }
+    const c = { id: db.seq.cliente++, alta: hoy(), ...datos }; db.clientes.push(c); return c;
+  }
+  function clienteBorrar(db, id) {
+    const c = getCliente(db, id);
+    if (saldo(db, c.id) !== 0) err('El cliente tiene saldo en su cuenta corriente: primero hay que dejarla en cero');
+    c.borrado = true; return true;
+  }
+  function clientes(db) {
+    return db.clientes.filter(c => !c.borrado).map(c => ({ ...c, saldo: saldo(db, c.id) })).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
+  }
+  function ccNuevo(db, o) {
+    const monto = r2(o.monto); if (!(monto > 0)) err('Monto inválido');
+    const m = { id: db.seq.cc++, clienteId: int(o.clienteId), fecha: ahora(), tipo: o.tipo, monto, medio: o.medio || '', detalle: str(o.detalle),
+      usuario: str(o.usuario), anulado: false };
+    for (const k of ['venta', 'remito', 'presupuesto']) if (o[k]) m[k] = o[k];
+    db.cc.push(m); return m;
+  }
+  function ctaCte(db, id) {
+    const c = getCliente(db, id);
+    return { cliente: c, saldo: saldo(db, c.id), movs: db.cc.filter(m => m.clienteId === c.id).slice().reverse() };
+  }
+  function ctaPago(db, o) {
+    const c = getCliente(db, o.clienteId), medio = o.medio === 'transferencia' ? 'transferencia' : 'efectivo';
+    const m = ccNuevo(db, { clienteId: c.id, tipo: 'pago', monto: o.monto, medio, detalle: str(o.detalle) || 'Pago', usuario: o.usuario });
+    if (medio === 'efectivo') m.cajaId = cajaMov(db, { tipo: 'ingreso', monto: m.monto, detalle: `Cobro cta. cte. — ${c.nombre}`, usuario: o.usuario }).id;
+    return { mov: m, saldo: saldo(db, c.id) };
+  }
+  function ctaCargo(db, o) {
+    const c = getCliente(db, o.clienteId);
+    const m = ccNuevo(db, { clienteId: c.id, tipo: 'cargo', monto: o.monto, detalle: str(o.detalle) || 'Cargo', usuario: o.usuario });
+    return { mov: m, saldo: saldo(db, c.id) };
+  }
+  function ctaAnular(db, id) {
+    const m = db.cc.find(x => x.id === int(id)) || err('No existe ese movimiento');
+    if (m.anulado) err('Ya estaba anulado');
+    if (m.venta) err(`Es de la venta N° ${m.venta}: se anula anulando la venta`);
+    m.anulado = true; m.anuladoFecha = ahora();
+    const cm = m.cajaId && db.caja.find(x => x.id === m.cajaId && !x.anulado);
+    if (cm) { cm.anulado = true; cm.anuladoFecha = ahora(); }
+    return { mov: m, saldo: saldo(db, m.clienteId) };
+  }
+
+  // ---- Proveedores y pedidos ----
+  // El artículo guarda el nombre del proveedor; la lista de proveedores tiene el WhatsApp para mandar el pedido.
+  function proveedores(db) {
+    const usados = new Set(db.items.map(i => i.proveedor).filter(Boolean));
+    return db.proveedores.filter(p => !p.borrado).map(p => ({ ...p, articulos: db.items.filter(i => sinAc(i.proveedor) === sinAc(p.nombre)).length }))
+      .concat([...usados].filter(n => !db.proveedores.some(p => !p.borrado && sinAc(p.nombre) === sinAc(n))).map(n => ({ id: 0, nombre: n, telefono: '', obs: '', articulos: db.items.filter(i => i.proveedor === n).length })))
+      .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
+  }
+  function proveedorGuardar(db, o) {
+    const nombre = str(o.nombre); if (!nombre) err('Falta el nombre del proveedor');
+    const otro = db.proveedores.find(p => !p.borrado && p.id !== int(o.id) && sinAc(p.nombre) === sinAc(nombre));
+    if (otro) err('Ya existe un proveedor con ese nombre');
+    const datos = { nombre, telefono: str(o.telefono), obs: str(o.obs) };
+    if (o.id) {
+      const p = db.proveedores.find(x => x.id === int(o.id) && !x.borrado) || err('No existe ese proveedor');
+      if (p.nombre !== nombre) db.items.forEach(i => { if (sinAc(i.proveedor) === sinAc(p.nombre)) i.proveedor = nombre; }); // renombra en los artículos
+      Object.assign(p, datos); return p;
+    }
+    const p = { id: db.seq.proveedor++, ...datos }; db.proveedores.push(p); return p;
+  }
+  function proveedorBorrar(db, id) {
+    const p = db.proveedores.find(x => x.id === int(id) && !x.borrado) || err('No existe ese proveedor');
+    p.borrado = true; return true; // los artículos conservan el nombre escrito
+  }
+  // Artículos con stock en el mínimo o menos, agrupados por proveedor, con una cantidad sugerida
+  // (lo que falta para llegar al doble del mínimo)
+  function pedidoSugerido(db) {
+    const provs = proveedores(db), g = new Map();
+    db.items.filter(i => !esCombo(i) && i.stockMin > 0 && i.stock <= i.stockMin).forEach(i => {
+      const p = provs.find(x => sinAc(x.nombre) === sinAc(i.proveedor));
+      const k = p ? p.nombre : '';
+      if (!g.has(k)) g.set(k, { proveedor: k, telefono: p ? p.telefono : '', items: [] });
+      g.get(k).items.push({ id: i.id, codigo: i.codigo, nombre: i.nombre, stock: i.stock, stockMin: i.stockMin, costo: i.costo, pedir: Math.max(1, i.stockMin * 2 - i.stock) });
+    });
+    return [...g.values()].sort((a, b) => (a.proveedor ? 0 : 1) - (b.proveedor ? 0 : 1) || a.proveedor.localeCompare(b.proveedor, 'es'));
+  }
+
+  // ---- Remitos y presupuestos (no mueven stock) ----
+  // Remito: comprobante que acompaña la mercadería. Presupuesto: cotización con validez, se puede pasar a venta.
+  function docCrear(db, tipo, o) {
+    const nom = tipo === 'remito' ? 'El remito' : 'El presupuesto';
     const c = o.cliente || {};
     if (!String(c.nombre || '').trim()) err('Falta el nombre del cliente');
     const lineas = (o.lineas || []).filter(l => int(l.cant) > 0);
-    if (!lineas.length) err('El remito no tiene artículos');
-    const r = { numero: db.seq.remito++, fecha: o.fecha ? `${o.fecha} ${ahora().slice(11)}` : ahora(), usuario: String(o.usuario || ''),
+    if (!lineas.length) err(nom + ' no tiene artículos');
+    const r = { numero: db.seq[tipo]++, fecha: o.fecha ? `${o.fecha} ${ahora().slice(11)}` : ahora(), usuario: String(o.usuario || ''),
       cliente: { nombre: String(c.nombre).trim(), direccion: String(c.direccion || '').trim(), telefono: String(c.telefono || '').trim(), cuit: String(c.cuit || '').trim() },
-      obs: String(o.obs || '').trim(), lineas: [] };
+      obs: String(o.obs || '').trim(), lista: int(o.lista), lineas: [] };
     for (const l of lineas) {
       const it = db.items.find(x => x.id === l.id);
       const precio = r2(l.precio ?? (it ? it.precios[int(o.lista)] : 0)), cant = int(l.cant);
       r.lineas.push({ itemId: it ? it.id : null, codigo: it ? it.codigo : '', nombre: it ? it.nombre : String(l.nombre || ''), cant, precio, importe: r2(cant * precio) });
     }
     r.total = r2(r.lineas.reduce((s, l) => s + l.importe, 0));
-    db.remitos.push(r); return r;
+    let cli = o.clienteId ? getCliente(db, o.clienteId) : db.clientes.find(x => !x.borrado && sinAc(x.nombre) === sinAc(r.cliente.nombre));
+    if (!cli) cli = clienteGuardar(db, r.cliente); // cliente nuevo: queda guardado para la próxima
+    r.clienteId = cli.id;
+    if (tipo === 'presupuesto') {
+      const dias = Math.max(1, int(o.validez) || 7), d = new Date(r.fecha.slice(0, 10) + 'T12:00:00'); d.setDate(d.getDate() + dias);
+      r.validez = dias; r.vence = hoy(d); r.venta = null;
+    }
+    if (tipo === 'remito' && o.aCuenta) { r.aCuenta = true; ccNuevo(db, { clienteId: cli.id, tipo: 'cargo', monto: r.total, detalle: `Remito N° ${r.numero}`, remito: r.numero, usuario: r.usuario }); }
+    db[tipo + 's'].push(r); return r;
   }
+  const remitoCrear = (db, o) => docCrear(db, 'remito', o);
+  const presupuestoCrear = (db, o) => docCrear(db, 'presupuesto', o);
+  function presupuestos(db) { return db.presupuestos.slice().reverse().slice(0, 200); }
   function remitos(db) { return db.remitos.slice().reverse().slice(0, 200); }
 
-  const API = { remitoCrear, remitos, list, add, update, remove, adjust, categorias, renombrarCategoria, buscarCodigo, asignarCodigos,
+  const API = { proveedores, proveedorGuardar, proveedorBorrar, pedidoSugerido, clientes, clienteGuardar, clienteBorrar, ctaCte, ctaPago, ctaCargo, ctaAnular, remitoCrear, remitos, presupuestoCrear, presupuestos, list, add, update, remove, adjust, categorias, renombrarCategoria, buscarCodigo, asignarCodigos,
     aumentoPreview, aumento, ultimoAumento, deshacerAumento, registrarIngreso, registrarEgreso, movimientos,
     registrarVenta, anularVenta, ventas, masVendidos, cajaMov, cajaEditar, cajaAnular, caja, valorizacion,
     usuarios, guardarUsuario, borrarUsuario, login, getConfig, setConfig };
-  const LEE = new Set(['remitos', 'list', 'categorias', 'buscarCodigo', 'aumentoPreview', 'ultimoAumento', 'movimientos', 'ventas', 'masVendidos', 'caja', 'valorizacion', 'usuarios', 'login', 'getConfig']);
+  const LEE = new Set(['proveedores', 'pedidoSugerido', 'clientes', 'ctaCte', 'remitos', 'presupuestos', 'list', 'categorias', 'buscarCodigo', 'aumentoPreview', 'ultimoAumento', 'movimientos', 'ventas', 'masVendidos', 'caja', 'valorizacion', 'usuarios', 'login', 'getConfig']);
 
   const Core = { VERSION, NLISTAS, API, LEE, nuevaDB, migrate, parseImport, previewImport, applyImport, toCsv, fromBackup, barcodeSVG, hoy, r2,
     makeItem: fixItem };

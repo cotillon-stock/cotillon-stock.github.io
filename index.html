@@ -24,7 +24,9 @@ if (location.protocol.startsWith('http') && !/[?&]pc\b/.test(location.search) &&
     <button data-tab="ingresos" data-admin>Ingresos</button>
     <button data-tab="egresos" data-admin>Egresos</button>
     <button data-tab="ventas" data-admin>Ventas</button>
+    <button data-tab="presupuestos">Presupuestos</button>
     <button data-tab="remitos">Remitos</button>
+    <button data-tab="clientes">Clientes</button>
     <button data-tab="caja">Caja</button>
     <button data-tab="etiquetas" data-admin>Etiquetas</button>
     <button data-tab="config" data-admin>Configuración</button>
@@ -44,6 +46,7 @@ if (location.protocol.startsWith('http') && !/[?&]pc\b/.test(location.search) &&
   </div>
   <div class="bar">
     <button class="ghost" id="aAumento" data-admin>📈 Aumentar precios</button>
+    <button class="ghost" id="aPedido" data-admin>📦 Pedido a proveedores</button>
     <button class="ghost" id="aPrint">🖨️ Lista de precios</button>
     <button class="ghost" id="aExport" data-admin>📤 Exportar Excel</button>
     <span class="stats" id="aStats"></span>
@@ -71,11 +74,15 @@ if (location.protocol.startsWith('http') && !/[?&]pc\b/.test(location.search) &&
       </table>
     </div>
     <div class="pos-right card">
+      <label>Cliente (opcional)</label>
+      <div class="ac"><input id="vCli" placeholder="Buscar cliente…" autocomplete="off"><div class="ac-list" id="vCliAc"></div></div>
+      <div id="vCliSel" class="hide"></div>
       <div class="row2"><span>Subtotal</span><b id="vSub">$ 0,00</b></div>
       <label>Descuento (−) o recargo (+) %</label><input id="vPct" type="number" step="0.5" value="0">
       <div class="row2"><span id="vAjL">Ajuste</span><b id="vAj">$ 0,00</b></div>
       <div class="row2 total"><span>TOTAL</span><b id="vTot">$ 0,00</b></div>
       <label>Pago con tarjeta / transferencia</label><input id="vTar" type="number" step="0.01" min="0" placeholder="0">
+      <div id="vCtaBox" class="hide"><label>A cuenta corriente <button type="button" class="sm" id="vCtaTodo">Todo</button></label><input id="vCta" type="number" step="0.01" min="0" placeholder="0"></div>
       <label>Efectivo recibido</label><input id="vEf" type="number" step="0.01" min="0" placeholder="Exacto">
       <div class="row2"><span>Vuelto</span><b id="vVuelto">$ 0,00</b></div>
       <button class="btn big" id="vCobrar">Cobrar (F9)</button>
@@ -111,7 +118,9 @@ if (location.protocol.startsWith('http') && !/[?&]pc\b/.test(location.search) &&
 </section>
 
 <!-- ============ CAJA ============ -->
+<section id="t-presupuestos" class="tab"></section>
 <section id="t-remitos" class="tab"></section>
+<section id="t-clientes" class="tab"></section>
 
 <section id="t-caja" class="tab">
   <div class="bar">
@@ -176,8 +185,10 @@ if (location.protocol.startsWith('http') && !/[?&]pc\b/.test(location.search) &&
 <script src="vendor/xlsx.full.min.js"></script>
 <script src="web-api.js"></script>
 <script src="activacion.js"></script>
+<script src="clientes.js"></script>
 <script src="app.js"></script>
 <script src="remito.js"></script>
+<script src="pedidos.js"></script>
 <script src="tecnico.js" defer></script>
 </body>
 </html>

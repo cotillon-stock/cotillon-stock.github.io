@@ -14,13 +14,13 @@ textarea { width:100%; resize:vertical; }
 .hide { display:none !important; }
 
 header { background:var(--pri); color:#fff; padding:8px 16px; display:flex; align-items:center; gap:14px; flex-wrap:wrap; position:sticky; top:0; z-index:5; border-bottom:5px solid transparent; border-image:repeating-linear-gradient(90deg,var(--amarillo) 0 40px,var(--menta) 40px 80px,var(--rosa) 80px 120px,var(--lila) 120px 160px) 5; }
-header h1 { margin:0 32px 0 0; font-size:19px; white-space:nowrap; cursor:default; user-select:none; display:flex; align-items:center; gap:10px; }
+header h1 { margin:0 16px 0 0; font-size:19px; white-space:nowrap; cursor:default; user-select:none; display:flex; align-items:center; gap:10px; }
 header h1 img { width:44px; height:44px; border-radius:50%; border:2px solid #fff; display:block; }
 .ghost:hover { background:#FFF1E3; }
 .login-logo { display:block; width:110px; height:110px; border-radius:50%; margin:0 auto 8px; }
 #loginNeg { text-align:center; }
 nav { display:flex; gap:2px; flex:1; flex-wrap:wrap; }
-nav button { background:transparent; color:#fff; padding:8px 12px; opacity:.85; }
+nav button { background:transparent; color:#fff; padding:8px 9px; opacity:.85; font-size:14px; white-space:nowrap; }
 nav button.on { background:rgba(255,255,255,.22); opacity:1; font-weight:600; }
 nav button:hover { opacity:1; }
 #userBox { font-size:14px; display:flex; gap:8px; align-items:center; }
@@ -181,3 +181,11 @@ dialog input:not([type=checkbox]), dialog select, dialog textarea { width:100%; 
 
 .rm-fields { display:grid; grid-template-columns:1fr 1fr; gap:10px 12px; margin-bottom:12px; } .rm-fields label { display:block; margin:0 0 4px; }
 #t-remitos textarea { width:100%; box-sizing:border-box; }
+.chk { display:flex; align-items:center; gap:6px; margin:8px 0; cursor:pointer; } .chk input { width:auto; margin:0; }
+.mut { color:var(--mut); }
+#rmH, #prH { table-layout:auto; } #rmH td, #prH td { white-space:normal; }
+#t-remitos .hist, #t-presupuestos .hist { table-layout:auto; } #t-remitos .hist td, #t-presupuestos .hist td { white-space:normal; }
+.rm-fields input, .rm-fields select { width:100%; box-sizing:border-box; }
+#t-remitos .hist td.num, #t-presupuestos .hist td.num { white-space:nowrap; } #t-remitos .hist .c-f, #t-presupuestos .hist .c-f { width:96px; }
+.tag-combo { font-size:11px; background:#FFF0DD; color:var(--pri2); border-radius:10px; padding:1px 7px; margin-left:4px; white-space:nowrap; }
+.combo-box { border:1px dashed var(--line); border-radius:8px; padding:10px; margin:4px 0 8px; }
