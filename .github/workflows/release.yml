@@ -15,6 +15,7 @@ jobs:
         run: |
           V=$(cat VERSION)
           gh release delete "v$V" -y --cleanup-tag -R "$GITHUB_REPOSITORY" || true
-          gh release create "v$V" CotillonStock-Instalador.exe -R "$GITHUB_REPOSITORY" --target main \
+          cp CotillonStock-Instalador.exe "CotillonStock-Instalador-$V.exe"
+          gh release create "v$V" "CotillonStock-Instalador-$V.exe" -R "$GITHUB_REPOSITORY" --target main \
             --title "Cotillón Stock $V" \
-            --notes "Descargar **CotillonStock-Instalador.exe** e instalarlo. Las PCs que ya lo tienen instalado se actualizan desde Modo técnico."
+            --notes "Descargar **CotillonStock-Instalador-$V.exe** e instalarlo. Las PCs que ya lo tienen instalado se actualizan desde Modo técnico."
