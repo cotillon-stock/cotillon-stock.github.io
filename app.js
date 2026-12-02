@@ -46,7 +46,7 @@ function autocomplete(input, box, onPick) {
       e.preventDefault();
       const q = input.value.trim(); if (!q) return;
       const exact = items.find(i => i.codigo && i.codigo.toLowerCase() === q.toLowerCase()); // lector de códigos
-      if (exact) pick(exact); else if (res[sel]) pick(res[sel]); else toast('No se encontró: ' + q);
+      if (exact) pick(exact); else if (res[sel]) pick(res[sel]); else { toast('No se encontró: ' + q); input.value = ''; box.classList.remove('show'); }
     } else if (e.key === 'Escape') box.classList.remove('show');
   });
   box.addEventListener('mousedown', e => { const d = e.target.closest('[data-k]'); if (d) { e.preventDefault(); pick(res[+d.dataset.k]); } });
