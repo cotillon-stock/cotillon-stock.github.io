@@ -213,3 +213,14 @@ html[data-tema="oscuro"] .thumb, html[data-tema="oscuro"] .foto-box img, html[da
 html[data-tema="oscuro"] .cards .k.hl { background:var(--pri2); }
 html[data-tema="oscuro"] dialog img[src^="data:"] { filter:none; }
 @media print { html[data-tema="oscuro"] body { background:#fff; color:#000; } }
+/* Modo oscuro: ventanas propias (Modo técnico, activación) */
+html[data-tema="oscuro"] #tec, html[data-tema="oscuro"] #act .c { background:var(--superficie); color:var(--txt); }
+html[data-tema="oscuro"] #act { background:var(--bg); color:var(--txt); }
+html[data-tema="oscuro"] #tec .v, html[data-tema="oscuro"] #act p { color:var(--mut); }
+html[data-tema="oscuro"] #tec input, html[data-tema="oscuro"] #act input { background:var(--sup2); color:var(--txt); border:1px solid #4A3B2F; }
+html[data-tema="oscuro"] #tec button { background:#3A3029; color:var(--txt); }
+html[data-tema="oscuro"] #tec button.pri, html[data-tema="oscuro"] #act .pri { background:var(--pri); color:#fff; }
+html[data-tema="oscuro"] #tec button.out { background:transparent; border-color:#4A3B2F; color:var(--txt); }
+html[data-tema="oscuro"] #tec .pw button { background:none; }
+html[data-tema="oscuro"] #act .cod, html[data-tema="oscuro"] #act .sec { background:#3A3029; color:var(--txt); }
+html[data-tema="oscuro"] input::placeholder, html[data-tema="oscuro"] textarea::placeholder { color:#8A7B6E; }
