@@ -78,7 +78,7 @@ async function refresh() {
 }
 function refreshTab() {
   ({ articulos: renderArticulos, vender: renderCart, ingresos: () => renderMov('ingreso'), egresos: () => renderMov('egreso'),
-    ventas: renderVentas, remitos: () => window.renderRemitos(), presupuestos: () => window.renderPresupuestos(), clientes: () => window.renderClientes(), caja: renderCaja, etiquetas: renderEtiquetas, config: renderConfig })[tab]();
+    ventas: renderVentas, remitos: () => window.renderRemitos(), presupuestos: () => window.renderPresupuestos(), clientes: () => window.renderClientes(), proveedores: () => window.renderProveedores(), caja: renderCaja, etiquetas: renderEtiquetas, config: renderConfig })[tab]();
 }
 window.refresh = refresh; window.toast = toast;
 
