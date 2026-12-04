@@ -356,7 +356,7 @@
     p1: ['lista2', 'precio2'], p2: ['lista3', 'precio3'], p3: ['lista4', 'precio4'],
     stock: ['stock', 'cantidad', 'cant', 'existencia', 'unidades'],
     stockMin: ['stockminimo', 'stockmin', 'minimo', 'min'],
-    marca: ['marca'], unidad: ['unidad', 'unidaddeventa', 'presentacion'], codProv: ['codigoproveedor', 'codproveedor', 'codprov']
+    marca: ['marca'], unidad: ['unidad', 'unidaddeventa', 'presentacion'], codProv: ['codigodelproveedor', 'codigoproveedor', 'codproveedor', 'codprov'], proveedor: ['proveedor', 'distribuidor']
   };
   const LABELS = { codigo: 'Código', nombre: 'Nombre', categoria: 'Categoría', costo: 'Costo', p0: 'Precio', p1: 'Lista 2', p2: 'Lista 3', p3: 'Lista 4', stock: 'Stock', stockMin: 'Stock mínimo', marca: 'Marca', unidad: 'Unidad', codProv: 'Código del proveedor' };
   const key = it => it.codigo ? 'c:' + String(it.codigo).toLowerCase() : 'n:' + String(it.nombre).toLowerCase();
@@ -373,7 +373,7 @@
       items.push({ codigo: get(r, 'codigo', v => String(v ?? '').trim()) || '', nombre, categoria: get(r, 'categoria', v => String(v ?? '').trim()) || '',
         costo: get(r, 'costo', num), precios: [0, 1, 2, 3].map(i => get(r, 'p' + i, num)),
         stock: get(r, 'stock', v => int(num(v))), stockMin: get(r, 'stockMin', v => int(num(v))),
-        marca: get(r, 'marca', v => String(v ?? '').trim()) || '', unidad: get(r, 'unidad', v => String(v ?? '').trim()) || '', codProv: get(r, 'codProv', v => String(v ?? '').trim()) || '' });
+        marca: get(r, 'marca', v => String(v ?? '').trim()) || '', unidad: get(r, 'unidad', v => String(v ?? '').trim()) || '', codProv: get(r, 'codProv', v => String(v ?? '').trim()) || '', proveedor: get(r, 'proveedor', v => String(v ?? '').trim()) || '' });
     }
     return { items, columnas: Object.keys(map).map(k => LABELS[k]) };
   }
@@ -391,7 +391,7 @@
         if (it.costo !== null) cur.costo = r2(it.costo);
         it.precios.forEach((p, i) => { if (p !== null) cur.precios[i] = r2(p); }); cur.precio = cur.precios[0];
         if (it.stock !== null) cur.stock = it.stock; if (it.stockMin !== null) cur.stockMin = it.stockMin;
-        for (const k of ['marca', 'unidad', 'codProv']) if (it[k]) cur[k] = it[k];
+        for (const k of ['marca', 'unidad', 'codProv', 'proveedor']) if (it[k]) cur[k] = it[k];
       } else {
         const n = fixItem(db.nextId++, { ...it, costo: it.costo ?? 0, precios: it.precios.map(p => p ?? 0), stock: it.stock ?? 0, stockMin: it.stockMin ?? 0 });
         db.items.push(n); ex.set(key(n), n);
