@@ -79,6 +79,7 @@
       id, codigo: String(it.codigo ?? '').trim(), nombre: String(it.nombre ?? '').trim(), categoria: String(it.categoria ?? '').trim(),
       costo: r2(it.costo), precios, precio: precios[0], stock: int(it.stock), stockMin: int(it.stockMin),
       obs: String(it.obs ?? ''), proveedor: String(it.proveedor ?? '').trim(),
+      marca: String(it.marca ?? '').trim(), unidad: String(it.unidad ?? '').trim(), codProv: String(it.codProv ?? '').trim(),
       componentes: (Array.isArray(it.componentes) ? it.componentes : []).map(c => ({ id: int(c.id), cant: int(c.cant) })).filter(c => c.id && c.cant > 0), foto: String(it.foto ?? ''), ultIngreso: it.ultIngreso || '', ultEgreso: it.ultEgreso || ''
     };
   }
@@ -339,7 +340,7 @@
   function getConfig(db) { return db.config; }
   function setConfig(db, c) {
     if (c.negocio !== undefined) db.config.negocio = String(c.negocio).trim() || 'Papel Picado';
-    for (const k of ['direccion', 'telefono', 'whatsapp', 'instagram', 'cuit', 'iva', 'pie']) if (c[k] !== undefined) db.config[k] = String(c[k]).trim();
+    for (const k of ['direccion', 'telefono', 'whatsapp', 'instagram', 'cuit', 'iva', 'pie', 'razonSocial', 'email', 'localidad', 'iibb', 'inicio', 'web']) if (c[k] !== undefined) db.config[k] = String(c[k]).trim();
     if (db.config.instagram) db.config.instagram = db.config.instagram.replace(/^@/, '');
     if (Array.isArray(c.listas)) db.config.listas = db.config.listas.map((v, i) => String(c.listas[i] ?? v).trim() || `Lista ${i + 1}`);
     return db.config;
@@ -354,9 +355,10 @@
     p0: ['precio', 'precioventa', 'preciodeventa', 'pventa', 'venta', 'importe', 'valor', 'lista1', 'precio1'],
     p1: ['lista2', 'precio2'], p2: ['lista3', 'precio3'], p3: ['lista4', 'precio4'],
     stock: ['stock', 'cantidad', 'cant', 'existencia', 'unidades'],
-    stockMin: ['stockminimo', 'stockmin', 'minimo', 'min']
+    stockMin: ['stockminimo', 'stockmin', 'minimo', 'min'],
+    marca: ['marca'], unidad: ['unidad', 'unidaddeventa', 'presentacion'], codProv: ['codigoproveedor', 'codproveedor', 'codprov']
   };
-  const LABELS = { codigo: 'Código', nombre: 'Nombre', categoria: 'Categoría', costo: 'Costo', p0: 'Precio', p1: 'Lista 2', p2: 'Lista 3', p3: 'Lista 4', stock: 'Stock', stockMin: 'Stock mínimo' };
+  const LABELS = { codigo: 'Código', nombre: 'Nombre', categoria: 'Categoría', costo: 'Costo', p0: 'Precio', p1: 'Lista 2', p2: 'Lista 3', p3: 'Lista 4', stock: 'Stock', stockMin: 'Stock mínimo', marca: 'Marca', unidad: 'Unidad', codProv: 'Código del proveedor' };
   const key = it => it.codigo ? 'c:' + String(it.codigo).toLowerCase() : 'n:' + String(it.nombre).toLowerCase();
 
   function parseImport(rows) {
@@ -370,7 +372,8 @@
       const nombre = String(r[map.nombre] ?? '').trim(); if (!nombre) continue;
       items.push({ codigo: get(r, 'codigo', v => String(v ?? '').trim()) || '', nombre, categoria: get(r, 'categoria', v => String(v ?? '').trim()) || '',
         costo: get(r, 'costo', num), precios: [0, 1, 2, 3].map(i => get(r, 'p' + i, num)),
-        stock: get(r, 'stock', v => int(num(v))), stockMin: get(r, 'stockMin', v => int(num(v))) });
+        stock: get(r, 'stock', v => int(num(v))), stockMin: get(r, 'stockMin', v => int(num(v))),
+        marca: get(r, 'marca', v => String(v ?? '').trim()) || '', unidad: get(r, 'unidad', v => String(v ?? '').trim()) || '', codProv: get(r, 'codProv', v => String(v ?? '').trim()) || '' });
     }
     return { items, columnas: Object.keys(map).map(k => LABELS[k]) };
   }
@@ -388,6 +391,7 @@
         if (it.costo !== null) cur.costo = r2(it.costo);
         it.precios.forEach((p, i) => { if (p !== null) cur.precios[i] = r2(p); }); cur.precio = cur.precios[0];
         if (it.stock !== null) cur.stock = it.stock; if (it.stockMin !== null) cur.stockMin = it.stockMin;
+        for (const k of ['marca', 'unidad', 'codProv']) if (it[k]) cur[k] = it[k];
       } else {
         const n = fixItem(db.nextId++, { ...it, costo: it.costo ?? 0, precios: it.precios.map(p => p ?? 0), stock: it.stock ?? 0, stockMin: it.stockMin ?? 0 });
         db.items.push(n); ex.set(key(n), n);
@@ -396,8 +400,8 @@
   }
   function toCsv(db) {
     const esc = v => '"' + String(v).replace(/"/g, '""') + '"';
-    const rows = [['Código', 'Nombre', 'Categoría', 'Costo', ...db.config.listas, 'Stock', 'Stock mínimo']]
-      .concat(db.items.map(x => [x.codigo, x.nombre, x.categoria, x.costo, ...x.precios, x.stock, x.stockMin]));
+    const rows = [['Código', 'Nombre', 'Categoría', 'Costo', ...db.config.listas, 'Stock', 'Stock mínimo', 'Marca', 'Unidad', 'Proveedor', 'Código del proveedor']]
+      .concat(db.items.map(x => [x.codigo, x.nombre, x.categoria, x.costo, ...x.precios, x.stock, x.stockMin, x.marca || '', x.unidad || '', x.proveedor || '', x.codProv || '']));
     return '﻿' + rows.map(r => r.map(esc).join(';')).join('\r\n');
   }
   function fromBackup(data) {

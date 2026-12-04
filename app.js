@@ -102,7 +102,7 @@ function renderArticulos() {
   const cats = [...new Set(items.map(i => i.categoria).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'es'));
   $('#aCat').innerHTML = '<option value="">Todas las categorías</option>' + cats.map(c => `<option ${c === cat ? 'selected' : ''}>${esc(c)}</option>`).join('');
   $('#aPrecioTh').textContent = config.listas[L];
-  let rows = items.filter(i => (!q || [i.nombre, i.codigo, i.categoria].some(v => sinAcentos(v).includes(q))) && (!cat || i.categoria === cat) && (!low || i.stock <= i.stockMin));
+  let rows = items.filter(i => (!q || [i.nombre, i.codigo, i.categoria, i.marca, i.codProv].some(v => sinAcentos(v).includes(q))) && (!cat || i.categoria === cat) && (!low || i.stock <= i.stockMin));
   const val = i => sortK === 'precio' ? i.precios[L] : i[sortK];
   rows.sort((a, b) => { const x = val(a), y = val(b); return (typeof x === 'number' ? x - y : String(x).localeCompare(String(y), 'es')) * sortDir; });
   const adm = isAdmin();
@@ -182,7 +182,10 @@ function editItem(id) {
     <div class="row"><div><label>Código</label><input name="codigo" value="${esc(i.codigo)}" placeholder="Opcional (o pasá el lector)"></div>
       <div><label>Categoría / rubro</label><input name="categoria" list="dlCats" value="${esc(i.categoria)}"><datalist id="dlCats">${cats.map(c => `<option value="${esc(c)}">`).join('')}</datalist></div></div>
     <label>Descripción *</label><input name="nombre" required value="${esc(i.nombre)}">
-    <label>Proveedor</label><input name="proveedor" list="dlProv" value="${esc(i.proveedor || '')}" placeholder="Opcional"><datalist id="dlProv"></datalist>
+    <div class="row"><div><label>Marca</label><input name="marca" list="dlMarcas" value="${esc(i.marca || '')}" placeholder="Opcional"><datalist id="dlMarcas">${[...new Set(items.map(x => x.marca).filter(Boolean))].map(m => `<option value="${esc(m)}">`).join('')}</datalist></div>
+      <div><label>Unidad de venta</label><input name="unidad" list="dlUnid" value="${esc(i.unidad || '')}" placeholder="Ej: unidad, paquete x10"><datalist id="dlUnid"><option value="Unidad"><option value="Paquete"><option value="Docena"><option value="Bolsa"><option value="Caja"><option value="Metro"><option value="Kilo"></datalist></div></div>
+    <div class="row"><div><label>Proveedor</label><input name="proveedor" list="dlProv" value="${esc(i.proveedor || '')}" placeholder="Opcional"><datalist id="dlProv"></datalist></div>
+      <div><label>Código del proveedor</label><input name="codProv" value="${esc(i.codProv || '')}" placeholder="Cómo lo identifica el proveedor"></div></div>
     <div class="row"><div><label>Precio de costo</label><input name="costo" type="number" step="0.01" min="0" value="${i.costo}"></div>
       <div><label>Stock ${id ? 'actual' : 'inicial'}</label><input name="stock" type="number" step="1" value="${i.stock}"></div>
       <div><label>Stock mínimo</label><input name="stockMin" type="number" step="1" min="0" value="${i.stockMin}"></div></div>
@@ -235,7 +238,7 @@ function editItem(id) {
   f.onsubmit = async e => {
     e.preventDefault();
     const it = { codigo: f.codigo.value.trim(), nombre: f.nombre.value.trim(), categoria: f.categoria.value.trim(), costo: f.costo.value,
-      precios: [0, 1, 2, 3].map(k => f['p' + k].value), stock: f.stock.value, stockMin: f.stockMin.value, obs: f.obs.value, proveedor: f.proveedor.value.trim(), foto,
+      precios: [0, 1, 2, 3].map(k => f['p' + k].value), stock: f.stock.value, stockMin: f.stockMin.value, obs: f.obs.value, proveedor: f.proveedor.value.trim(), marca: f.marca.value.trim(), unidad: f.unidad.value.trim(), codProv: f.codProv.value.trim(), foto,
       componentes: d.querySelector('#fCombo').checked ? comps : [] };
     if (d.querySelector('#fCombo').checked && !comps.length) { d.querySelector('#fErr').textContent = 'Agregá los artículos que forman el combo'; return; }
     try { if (id) await srv.update({ ...it, id }); else await srv.add(it); d.close(); toast(id ? 'Artículo modificado' : 'Artículo agregado'); refresh(); }
@@ -548,7 +551,7 @@ $('#ePrint').onclick = async () => {
 // ================= CONFIGURACIÓN =================
 async function renderConfig() {
   $('#gNeg').value = config.negocio;
-  [['#gDir', 'direccion'], ['#gIg', 'instagram'], ['#gTel', 'telefono'], ['#gWa', 'whatsapp'], ['#gCuit', 'cuit'], ['#gIva', 'iva'], ['#gPie', 'pie']].forEach(([s, k]) => { $(s).value = config[k] || ''; });
+  [['#gDir', 'direccion'], ['#gIg', 'instagram'], ['#gTel', 'telefono'], ['#gWa', 'whatsapp'], ['#gCuit', 'cuit'], ['#gIva', 'iva'], ['#gPie', 'pie'], ['#gRs', 'razonSocial'], ['#gMail', 'email'], ['#gLoc', 'localidad'], ['#gIibb', 'iibb'], ['#gIni', 'inicio'], ['#gWeb', 'web']].forEach(([s, k]) => { $(s).value = config[k] || ''; });
   $('#gListas').innerHTML = config.listas.map((l, k) => `<label>Nombre de la lista ${k + 1}</label><input data-lista="${k}" value="${esc(l)}">`).join('');
   const cats = await srv.categorias();
   $('#gCats').innerHTML = cats.length ? `<table class="grid">${cats.map(c => `<tr><td>${esc(c)}</td><td class="num">${items.filter(i => i.categoria === c).length} art.</td>
@@ -560,7 +563,7 @@ async function renderConfig() {
 }
 $('#gSave').onclick = async () => {
   await run(() => srv.setConfig({ negocio: $('#gNeg').value, direccion: $('#gDir').value, instagram: $('#gIg').value, telefono: $('#gTel').value,
-    whatsapp: $('#gWa').value, cuit: $('#gCuit').value, iva: $('#gIva').value, pie: $('#gPie').value, listas: $$('[data-lista]').map(i => i.value) })); toast('Guardado'); refresh();
+    whatsapp: $('#gWa').value, cuit: $('#gCuit').value, iva: $('#gIva').value, pie: $('#gPie').value, razonSocial: $('#gRs').value, email: $('#gMail').value, localidad: $('#gLoc').value, iibb: $('#gIibb').value, inicio: $('#gIni').value, web: $('#gWeb').value, listas: $$('[data-lista]').map(i => i.value) })); toast('Guardado'); refresh();
 };
 $('#gCats').onclick = async e => {
   const c = e.target.dataset.ren; if (!c) return;

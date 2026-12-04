@@ -108,11 +108,12 @@
       if (img) g.drawImage(img, M, 30, 90, 90);
       g.fillStyle = '#222'; F(28, 1); Tx(config.negocio, M + 110, 58);
       g.fillStyle = '#555'; F(14);
-      const d1 = [config.direccion, config.telefono && 'Tel. ' + config.telefono, config.whatsapp && 'WhatsApp ' + config.whatsapp].filter(Boolean).join(' · ');
-      const d2 = [config.instagram && '@' + config.instagram, config.cuit && 'CUIT ' + config.cuit, config.iva].filter(Boolean).join(' · ');
-      if (d1) Tx(corta(d1, 470), M + 110, 82);
-      if (d2) Tx(corta(d2, 470), M + 110, 102);
-      g.fillStyle = '#999'; F(12); Tx('Documento no válido como factura', M + 110, 122);
+      const d1 = [[config.direccion, config.localidad].filter(Boolean).join(', '), config.telefono && 'Tel. ' + config.telefono, config.whatsapp && 'WhatsApp ' + config.whatsapp].filter(Boolean).join(' · ');
+      const d2 = [config.instagram && '@' + config.instagram, config.email, config.web].filter(Boolean).join(' · ');
+      const d3 = [config.razonSocial, config.cuit && 'CUIT ' + config.cuit, config.iva, config.iibb && 'IIBB ' + config.iibb, config.inicio && 'Inicio act. ' + config.inicio].filter(Boolean).join(' · ');
+      let yy = 78; [d1, d2].forEach(t => { if (t) { Tx(corta(t, 470), M + 110, yy); yy += 18; } });
+      F(12); if (d3) { Tx(corta(d3, 520), M + 110, yy); yy += 16; }
+      g.fillStyle = '#999'; Tx('Documento no válido como factura', M + 110, Math.min(yy, 142));
       g.fillStyle = '#F7901E'; F(30, 1); Tx(T.titulo, W - M, 65, 'right');
       g.fillStyle = '#222'; F(18, 1); Tx(num(r.numero), W - M, 92, 'right'); F(16); Tx('Fecha: ' + fechaAR(r.fecha), W - M, 116, 'right');
       let y = 150; g.fillStyle = '#FFF3E6'; g.fillRect(M, y, W - 2 * M, 86);
@@ -142,9 +143,10 @@
     }
     function texto(r) {
       const L = [`*${config.negocio}*`];
-      const dat = [config.direccion, config.whatsapp && 'WhatsApp ' + config.whatsapp, config.instagram && '@' + config.instagram].filter(Boolean).join(' · ');
+      const dat = [[config.direccion, config.localidad].filter(Boolean).join(', '), config.whatsapp && 'WhatsApp ' + config.whatsapp, config.instagram && '@' + config.instagram, config.email].filter(Boolean).join(' · ');
       if (dat) L.push(dat);
-      if (config.cuit) L.push(`CUIT ${config.cuit}${config.iva ? ' · ' + config.iva : ''}`);
+      const fis = [config.razonSocial, config.cuit && 'CUIT ' + config.cuit, config.iva, config.iibb && 'IIBB ' + config.iibb].filter(Boolean).join(' · ');
+      if (fis) L.push(fis);
       L.push('', `*${T.titulo} ${num(r.numero)}*`, `Fecha: ${fechaAR(r.fecha)}`, '', `*Cliente:* ${r.cliente.nombre}`);
       if (r.cliente.direccion) L.push(`Dirección: ${r.cliente.direccion}`);
       if (r.cliente.cuit) L.push(`CUIT/DNI: ${r.cliente.cuit}`);
