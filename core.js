@@ -423,9 +423,11 @@
   const sinAc = t => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
   function getCliente(db, id) { return db.clientes.find(c => c.id === int(id) && !c.borrado) || err('No existe ese cliente'); }
   function saldo(db, id) { return r2(db.cc.filter(m => m.clienteId === id && !m.anulado).reduce((t, m) => t + (m.tipo === 'cargo' ? m.monto : -m.monto), 0)); }
+  const CLI_EXTRA = ['razonSocial', 'iva', 'contacto', 'email', 'localidad', 'cp', 'cumple', 'web'];
   function clienteGuardar(db, o) {
     const nombre = str(o.nombre); if (!nombre) err('Falta el nombre del cliente');
     const datos = { nombre, telefono: str(o.telefono), direccion: str(o.direccion), cuit: str(o.cuit), obs: str(o.obs) };
+    for (const k of CLI_EXTRA) datos[k] = str(o[k]);
     if (o.id) { const c = getCliente(db, o.id); Object.assign(c, datos); return c; }
     const c = { id: db.seq.cliente++, alta: hoy(), ...datos }; db.clientes.push(c); return c;
   }

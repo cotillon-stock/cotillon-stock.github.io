@@ -29,7 +29,7 @@
   };
 
   function setup() {
-    s.innerHTML = `<div class="bar"><input id="clQ" class="grow" placeholder="Buscar cliente por nombre o teléfono…" autocomplete="off">
+    s.innerHTML = `<div class="bar"><input id="clQ" class="grow" placeholder="Buscar cliente por nombre, teléfono, CUIT/DNI, email o localidad…" autocomplete="off">
         <label class="chk"><input type="checkbox" id="clDeben"> Solo los que deben</label><button class="btn" id="clNuevo">+ Nuevo cliente</button></div>
       <div class="cards" id="clCards"></div>
       <table class="grid"><thead><tr><th>Cliente</th><th>Teléfono</th><th>Dirección</th><th class="num">Saldo</th><th class="c-v"></th></tr></thead><tbody id="clB"></tbody></table>`;
@@ -39,7 +39,7 @@
   }
   function pintar() {
     const q = sinAcentos($('#clQ').value.trim()), deben = $('#clDeben').checked;
-    const ls = lista.filter(c => (!q || sinAcentos(c.nombre).includes(q) || c.telefono.includes(q)) && (!deben || c.saldo > 0));
+    const ls = lista.filter(c => (!q || ['nombre', 'telefono', 'cuit', 'razonSocial', 'contacto', 'email', 'localidad'].some(k => sinAcentos(c[k]).includes(q))) && (!deben || c.saldo > 0));
     $('#clB').innerHTML = ls.length ? ls.map(c => `<tr data-id="${c.id}" style="cursor:pointer"><td>${esc(c.nombre)}</td><td>${esc(c.telefono)}</td><td>${esc(c.direccion)}</td>
       <td class="num">${saldoTxt(c.saldo)}</td><td class="acts"><button class="sm">Ver</button></td></tr>`).join('')
       : `<tr><td colspan="5" class="empty">${lista.length ? 'No hay clientes con ese filtro' : 'Todavía no hay clientes. Se crean con "+ Nuevo cliente" o al hacer un remito.'}</td></tr>`;
@@ -49,21 +49,27 @@
   }
   async function render() { if (!$('#clQ')) setup(); lista = await srv.clientes(); pintar(); }
 
+  const IVAS = ['', 'Consumidor final', 'Monotributista', 'Responsable inscripto', 'Exento'];
+  const CAMPOS = [['razonSocial', 'Razón social'], ['cuit', 'CUIT / DNI'], ['iva', 'Condición frente al IVA', '', 'iva'], ['contacto', 'Persona de contacto', 'Si es empresa o escuela'],
+    ['telefono', 'WhatsApp / teléfono', 'Ej: 341 5123456', 'tel'], ['email', 'Email', '', 'email'], ['direccion', 'Dirección'], ['localidad', 'Localidad'],
+    ['cp', 'Código postal'], ['cumple', 'Cumpleaños', 'Ej: 15/03'], ['web', 'Instagram / web']];
+  window.CAMPOS_CLIENTE = CAMPOS;
   function editar(c = {}) {
     const d = modal(`<form method="dialog"><h2>${c.id ? 'Editar cliente' : 'Nuevo cliente'}</h2>
-      <div class="rm-fields">
-        <div><label>Nombre *</label><input id="ceN" value="${esc(c.nombre || '')}"></div>
-        <div><label>WhatsApp / teléfono</label><input id="ceT" value="${esc(c.telefono || '')}" inputmode="tel"></div>
-        <div><label>Dirección</label><input id="ceD" value="${esc(c.direccion || '')}"></div>
-        <div><label>CUIT / DNI</label><input id="ceC" value="${esc(c.cuit || '')}"></div>
-      </div><label>Notas</label><textarea id="ceO" rows="2" style="width:100%;box-sizing:border-box">${esc(c.obs || '')}</textarea>
-      <div class="foot"><button type="button" class="ghost" data-close>Cancelar</button><button class="btn" id="ceOK">Guardar</button></div></form>`);
+      <div class="rm-fields"><div><label>Nombre *</label><input id="ceN" value="${esc(c.nombre || '')}"></div>
+      ${CAMPOS.map(([k, l, ph, ty]) => `<div><label>${l}</label>${ty === 'iva'
+        ? `<select data-c="iva">${IVAS.map(v => `<option value="${v}" ${v === (c.iva || '') ? 'selected' : ''}>${v || '—'}</option>`).join('')}</select>`
+        : `<input data-c="${k}" value="${esc(c[k] || '')}"${ph ? ` placeholder="${ph}"` : ''}${ty === 'tel' ? ' inputmode="tel"' : ty === 'email' ? ' type="email"' : ''}>`}</div>`).join('')}</div>
+      <label>Notas</label><textarea id="ceO" rows="2" style="width:100%;box-sizing:border-box">${esc(c.obs || '')}</textarea>
+      <p class="hint">Solo el nombre es obligatorio.</p>
+      <div class="foot"><button type="button" class="ghost" data-close>Cancelar</button><button class="btn" id="ceOK">Guardar</button></div></form>`, 'wide');
     setTimeout(() => d.querySelector('#ceN').focus(), 50);
     d.querySelector('#ceOK').onclick = async e => {
       e.preventDefault();
       try {
-        const n = await srv.clienteGuardar({ id: c.id, nombre: d.querySelector('#ceN').value, telefono: d.querySelector('#ceT').value,
-          direccion: d.querySelector('#ceD').value, cuit: d.querySelector('#ceC').value, obs: d.querySelector('#ceO').value });
+        const o = { id: c.id, nombre: d.querySelector('#ceN').value, obs: d.querySelector('#ceO').value };
+        d.querySelectorAll('[data-c]').forEach(i => o[i.dataset.c] = i.value);
+        const n = await srv.clienteGuardar(o);
         d.close(); toast('Cliente guardado'); await render(); if (c.id) ficha(n.id);
       } catch (er) { fail(er); }
     };
@@ -72,7 +78,7 @@
   async function ficha(id) {
     const { cliente: c, saldo, movs } = await srv.ctaCte(id);
     const d = modal(`<div><h2>${esc(c.nombre)}</h2>
-      <p class="mut">${[c.telefono && '📞 ' + esc(c.telefono), c.direccion && '📍 ' + esc(c.direccion), c.cuit && 'CUIT/DNI ' + esc(c.cuit)].filter(Boolean).join(' · ') || 'Sin datos de contacto'}</p>
+      ${(() => { const ds = CAMPOS.filter(([k]) => c[k]); return ds.length ? `<table class="grid" style="margin-bottom:10px"><tbody>${ds.map(([k, l]) => `<tr><td class="mut" style="width:35%">${l}</td><td>${esc(c[k])}</td></tr>`).join('')}</tbody></table>` : '<p class="mut">Sin datos cargados</p>'; })()}
       ${c.obs ? `<p class="ficha-obs">${esc(c.obs)}</p>` : ''}
       <div class="cards"><div class="k hl"><span>Saldo de cuenta corriente</span><b>${saldo > 0 ? 'Debe ' + money(saldo) : saldo < 0 ? 'A favor ' + money(-saldo) : 'Al día'}</b></div></div>
       <div class="bar"><button class="btn" id="cfPago">💵 Registrar pago</button><button class="ghost" id="cfCargo">➕ Cargar deuda</button>
