@@ -49,17 +49,23 @@
       try { await srv.proveedorBorrar(p.id); d.close(); listaProveedores(); } catch (e) { fail(e); }
     });
   }
+  const CAMPOS = [['razonSocial', 'Razón social'], ['cuit', 'CUIT'], ['contacto', 'Persona de contacto', 'Ej: Juan (vendedor)'], ['telefono', 'WhatsApp / teléfono', 'Ej: 341 5123456', 'tel'],
+    ['email', 'Email', '', 'email'], ['direccion', 'Dirección'], ['localidad', 'Localidad'], ['rubro', 'Rubro / qué vende', 'Ej: globos, descartables'],
+    ['entrega', 'Días de entrega / visita', 'Ej: martes y viernes'], ['pago', 'Forma de pago', 'Ej: contado, 30 días'], ['cbu', 'Alias / CBU'], ['web', 'Web / Instagram']];
   function editar(p, despues) {
     const d = modal(`<form method="dialog"><h2>${p.id ? 'Editar' : 'Nuevo'} proveedor</h2>
-      <label>Nombre *</label><input id="pvN" value="${esc(p.nombre || '')}">
-      <label>WhatsApp / teléfono</label><input id="pvT" value="${esc(p.telefono || '')}" inputmode="tel" placeholder="Ej: 341 5123456">
-      <label>Notas</label><input id="pvO" value="${esc(p.obs || '')}" placeholder="Ej: entrega los martes">
-      ${p.id ? '<p class="hint">Si cambiás el nombre, se cambia también en sus artículos.</p>' : ''}
-      <div class="foot"><button type="button" class="ghost" data-close>Cancelar</button><button class="btn" id="pvOK">Guardar</button></div></form>`);
+      <div class="rm-fields"><div><label>Nombre *</label><input id="pvN" value="${esc(p.nombre || '')}"></div>
+      ${CAMPOS.map(([k, l, ph, ty]) => `<div><label>${l}</label><input data-c="${k}" value="${esc(p[k] || '')}"${ph ? ` placeholder="${ph}"` : ''}${ty === 'tel' ? ' inputmode="tel"' : ty === 'email' ? ' type="email"' : ''}></div>`).join('')}</div>
+      <label>Notas</label><textarea id="pvO" rows="2" style="width:100%;box-sizing:border-box">${esc(p.obs || '')}</textarea>
+      <p class="hint">Solo el nombre es obligatorio.${p.id ? ' Si cambiás el nombre, se cambia también en sus artículos.' : ''}</p>
+      <div class="foot"><button type="button" class="ghost" data-close>Cancelar</button><button class="btn" id="pvOK">Guardar</button></div></form>`, 'wide');
+    setTimeout(() => d.querySelector('#pvN').focus(), 50);
     d.querySelector('#pvOK').onclick = async e => {
       e.preventDefault();
       try {
-        await srv.proveedorGuardar({ id: p.id || 0, nombre: d.querySelector('#pvN').value, telefono: d.querySelector('#pvT').value, obs: d.querySelector('#pvO').value });
+        const o = { id: p.id || 0, nombre: d.querySelector('#pvN').value, obs: d.querySelector('#pvO').value };
+        d.querySelectorAll('[data-c]').forEach(i => o[i.dataset.c] = i.value);
+        await srv.proveedorGuardar(o);
         d.close(); toast('Proveedor guardado'); await refresh(); (despues || listaProveedores)();
       } catch (er) { fail(er); }
     };
@@ -67,10 +73,10 @@
   // ---- Pestaña Proveedores ----
   const t = document.getElementById('t-proveedores'); let provs = [];
   function setupTab() {
-    t.innerHTML = `<div class="bar"><input id="pvQ" class="grow" placeholder="Buscar proveedor por nombre o teléfono…" autocomplete="off">
+    t.innerHTML = `<div class="bar"><input id="pvQ" class="grow" placeholder="Buscar proveedor por nombre, teléfono, CUIT, contacto o rubro…" autocomplete="off">
         <button class="ghost" id="pvPedido">📦 Armar pedido</button><button class="btn" id="pvAlta">+ Nuevo proveedor</button></div>
       <div class="cards" id="pvCards"></div>
-      <table class="grid"><thead><tr><th>Proveedor</th><th>WhatsApp</th><th>Notas</th><th class="num">Artículos</th><th class="num">A pedir</th><th></th></tr></thead><tbody id="pvB"></tbody></table>`;
+      <table class="grid"><thead><tr><th>Proveedor</th><th>WhatsApp</th><th>Contacto</th><th>Rubro</th><th class="num">Artículos</th><th class="num">A pedir</th><th></th></tr></thead><tbody id="pvB"></tbody></table>`;
     $('#pvQ').oninput = pintarTab;
     $('#pvAlta').onclick = () => editar({}, renderTab);
     $('#pvPedido').onclick = pedido;
@@ -90,14 +96,14 @@
   const deProv = p => items.filter(i => sinAcentos(i.proveedor || '') === sinAcentos(p.nombre));
   function pintarTab() {
     const q = sinAcentos($('#pvQ').value.trim());
-    const ls = provs.map((p, k) => ({ p, k })).filter(({ p }) => !q || sinAcentos(p.nombre).includes(q) || String(p.telefono || '').includes(q));
+    const ls = provs.map((p, k) => ({ p, k })).filter(({ p }) => !q || ['nombre', 'telefono', 'cuit', 'contacto', 'rubro', 'razonSocial', 'localidad'].some(k => sinAcentos(p[k]).includes(q)));
     $('#pvB').innerHTML = ls.length ? ls.map(({ p, k }) => {
       const bajos = deProv(p).filter(i => i.stock <= i.stockMin).length, wa = String(p.telefono || '').replace(/\D/g, '');
       return `<tr data-k="${k}" style="cursor:pointer"><td>${esc(p.nombre)}${p.id ? '' : ' <small class="mut">(solo en artículos)</small>'}</td>
         <td>${wa ? `<button class="sm" data-a="wa">📲 ${esc(p.telefono)}</button>` : '<span class="mut">—</span>'}</td>
-        <td>${esc(p.obs || '')}</td><td class="num">${p.articulos}</td><td class="num">${bajos ? `<b style="color:var(--red)">${bajos}</b>` : '<span class="mut">0</span>'}</td>
+        <td>${esc(p.contacto || '')}</td><td>${esc(p.rubro || '')}</td><td class="num">${p.articulos}</td><td class="num">${bajos ? `<b style="color:var(--red)">${bajos}</b>` : '<span class="mut">0</span>'}</td>
         <td class="acts"><button class="sm" data-a="ed">Editar</button>${p.id ? '<button class="sm" data-a="del">✕</button>' : ''}</td></tr>`;
-    }).join('') : `<tr><td colspan="6" class="empty">${provs.length ? 'No hay proveedores con ese filtro' : 'Todavía no hay proveedores. Se crean con "+ Nuevo proveedor" o al cargar el proveedor en un artículo.'}</td></tr>`;
+    }).join('') : `<tr><td colspan="7" class="empty">${provs.length ? 'No hay proveedores con ese filtro' : 'Todavía no hay proveedores. Se crean con "+ Nuevo proveedor" o al cargar el proveedor en un artículo.'}</td></tr>`;
     const bajosTot = provs.filter(p => deProv(p).some(i => i.stock <= i.stockMin)).length;
     $('#pvCards').innerHTML = `<div class="k"><span>Proveedores</span><b>${provs.length}</b></div>
       <div class="k"><span>Artículos sin proveedor</span><b>${items.filter(i => !i.proveedor).length}</b></div>
@@ -107,7 +113,8 @@
   function fichaProv(p) {
     const ls = deProv(p).sort((a, b) => a.nombre.localeCompare(b.nombre)), wa = String(p.telefono || '').replace(/\D/g, '');
     const d = modal(`<div><h2>🏭 ${esc(p.nombre)}</h2>
-      <p class="mut">${p.telefono ? '📞 ' + esc(p.telefono) : 'Sin teléfono'}</p>${p.obs ? `<p class="ficha-obs">${esc(p.obs)}</p>` : ''}
+      ${(() => { const ds = CAMPOS.filter(([k]) => p[k]); return ds.length ? `<table class="grid" style="margin-bottom:10px"><tbody>${ds.map(([k, l]) => `<tr><td class="mut" style="width:35%">${l}</td><td>${esc(p[k])}</td></tr>`).join('')}</tbody></table>` : '<p class="mut">Sin datos cargados</p>'; })()}
+      ${p.obs ? `<p class="ficha-obs">${esc(p.obs)}</p>` : ''}
       <div class="bar">${wa ? '<button class="btn" id="fpWA">📲 WhatsApp</button>' : ''}<button class="ghost" id="fpEd">Editar</button></div>
       <table class="grid"><thead><tr><th>Código</th><th>Artículo</th><th class="num">Costo</th><th class="num">Stock</th><th class="num">Mínimo</th></tr></thead>
       <tbody>${ls.length ? ls.map(i => `<tr class="${i.stock <= i.stockMin ? 'low' : ''}"><td>${esc(i.codigo)}</td><td>${esc(i.nombre)}</td><td class="num">${money(i.costo)}</td><td class="num">${i.stock}</td><td class="num">${i.stockMin}</td></tr>`).join('')

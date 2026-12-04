@@ -1,7 +1,7 @@
 // Lógica compartida entre el programa de PC, la versión web y la de celular.
 // Todas las operaciones reciben la base de datos (db) y la modifican.
 (function (root) {
-  const VERSION = '1.5.4'; // subir junto con package.json en cada versión nueva
+  const VERSION = '1.5.5'; // subir junto con package.json en cada versión nueva
   const NLISTAS = 4;
 
   // ---------- utilidades ----------
@@ -471,6 +471,7 @@
 
   // ---- Proveedores y pedidos ----
   // El artículo guarda el nombre del proveedor; la lista de proveedores tiene el WhatsApp para mandar el pedido.
+  const PROV_EXTRA = ['razonSocial', 'cuit', 'contacto', 'email', 'direccion', 'localidad', 'rubro', 'entrega', 'pago', 'cbu', 'web'];
   function proveedores(db) {
     const usados = new Set(db.items.map(i => i.proveedor).filter(Boolean));
     return db.proveedores.filter(p => !p.borrado).map(p => ({ ...p, articulos: db.items.filter(i => sinAc(i.proveedor) === sinAc(p.nombre)).length }))
@@ -482,6 +483,7 @@
     const otro = db.proveedores.find(p => !p.borrado && p.id !== int(o.id) && sinAc(p.nombre) === sinAc(nombre));
     if (otro) err('Ya existe un proveedor con ese nombre');
     const datos = { nombre, telefono: str(o.telefono), obs: str(o.obs) };
+    for (const k of PROV_EXTRA) datos[k] = str(o[k]);
     if (o.id) {
       const p = db.proveedores.find(x => x.id === int(o.id) && !x.borrado) || err('No existe ese proveedor');
       if (p.nombre !== nombre) db.items.forEach(i => { if (sinAc(i.proveedor) === sinAc(p.nombre)) i.proveedor = nombre; }); // renombra en los artículos
