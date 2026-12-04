@@ -89,6 +89,8 @@ table.grid { width:100%; border-collapse:collapse; background:#fff; border-radiu
 dialog { border:0; border-radius:12px; padding:0; width:min(560px,94vw); box-shadow:0 10px 40px rgba(0,0,0,.25); }
 dialog.wide { width:min(820px,96vw); }
 dialog::backdrop { background:rgba(0,0,0,.4); }
+/* Guardar / Cancelar siempre visibles al pie de la ventana */
+dialog form > .foot, dialog > div > .foot { position:sticky; bottom:0; margin:18px -20px -20px; padding:12px 20px 16px; background:#fff; border-top:1px solid var(--line); z-index:2; border-radius:0 0 12px 12px; }
 dialog form, dialog > div { padding:20px; }
 dialog h2 { margin:0 0 12px; font-size:18px; }
 dialog label { display:block; margin:9px 0 3px; }
@@ -173,6 +175,7 @@ dialog input:not([type=checkbox]), dialog select, dialog textarea { width:100%; 
   .cards { grid-template-columns:repeat(2, 1fr); } .cards .k b { font-size:16px; }
   dialog { width:100vw; max-width:100vw; max-height:92vh; margin:auto auto 0; border-radius:14px 14px 0 0; }
   dialog form, dialog > div { padding:16px 14px calc(16px + env(safe-area-inset-bottom)); }
+  dialog form > .foot, dialog > div > .foot { bottom:0; margin:14px -14px calc(-16px - env(safe-area-inset-bottom)); padding:10px 14px calc(12px + env(safe-area-inset-bottom)); border-radius:0; }
   .row { flex-wrap:wrap; } .row > div { flex:1 1 45%; }
   .foot button { flex:1; }
   input, select, textarea { font-size:16px; } /* evita el zoom automático del celular */
@@ -202,6 +205,7 @@ html[data-tema="oscuro"] .ghost:hover { background:#3A2A1C; }
 html[data-tema="oscuro"] .sm { background:#3A3029; color:var(--txt); }
 html[data-tema="oscuro"] .card, html[data-tema="oscuro"] table.grid, html[data-tema="oscuro"] .cards .k,
 html[data-tema="oscuro"] dialog, html[data-tema="oscuro"] .ac-list { background:var(--superficie); color:var(--txt); }
+html[data-tema="oscuro"] dialog .foot { background:var(--superficie); }
 html[data-tema="oscuro"] .ac-list { border-color:#4A3B2F; }
 html[data-tema="oscuro"] .grid th { background:#3A2A1C; }
 html[data-tema="oscuro"] .grid td { border-color:var(--line); }
