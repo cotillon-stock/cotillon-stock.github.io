@@ -33,6 +33,12 @@
         if (ya) ya.pedir += 1; else g.items.push({ id: it.id, codigo: it.codigo, nombre: it.nombre, stock: it.stock, stockMin: it.stockMin, costo: it.costo, pedir: 1 });
         pintar(); const n = cont.querySelector(`[data-ac="${inp.dataset.ac}"]`); n.focus();
         const q = cont.querySelectorAll(`[data-g="${inp.dataset.ac}"]`); const last = [...q].find(x => g.items[x.dataset.k].id === it.id); if (last) last.select();
+      }, () => {
+        // al tocar: primero los artículos de ese proveedor, después el resto (sin combos y sin los que ya están)
+        const g = grupos[inp.dataset.ac], ya = new Set(g.items.map(x => x.id));
+        const libres = items.filter(i => !ya.has(i.id) && !(i.componentes && i.componentes.length)).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
+        const suyo = i => g.proveedor && sinAcentos(i.proveedor || '') === sinAcentos(g.proveedor);
+        return [...libres.filter(suyo), ...libres.filter(i => !suyo(i))];
       }));
     }
     pintar();

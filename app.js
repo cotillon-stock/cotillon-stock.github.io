@@ -27,17 +27,19 @@ const listaOpts = sel => config.listas.map((l, i) => `<option value="${i}" ${+se
 function printHTML(html) { $('#printArea').innerHTML = html; setTimeout(() => window.print(), 60); }
 
 // Autocompletar artículos (vender, ingresos, egresos, etiquetas)
-function autocomplete(input, box, onPick) {
+// alClic (opcional): función que devuelve los artículos a mostrar al tocar el campo vacío
+function autocomplete(input, box, onPick, alClic) {
   let sel = 0, res = [];
   const show = () => {
     const q = sinAcentos(input.value.trim());
-    res = !q ? [] : items.filter(i => sinAcentos(i.nombre).includes(q) || i.codigo.toLowerCase().includes(q)).slice(0, 12);
+    res = !q ? (alClic ? alClic().slice(0, 100) : []) : items.filter(i => sinAcentos(i.nombre).includes(q) || i.codigo.toLowerCase().includes(q)).slice(0, alClic ? 50 : 12);
     sel = 0;
     box.innerHTML = res.map((i, k) => `<div data-k="${k}" class="${k === 0 ? 'sel' : ''}"><span>${esc(i.nombre)} <small>${esc(i.codigo)}</small></span><small>stock ${i.stock}</small></div>`).join('');
     box.classList.toggle('show', res.length > 0);
   };
   const pick = it => { input.value = ''; box.classList.remove('show'); onPick(it); input.focus(); };
   input.addEventListener('input', show);
+  if (alClic) { input.addEventListener('focus', show); input.addEventListener('click', show); }
   input.addEventListener('keydown', e => {
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault(); if (!res.length) return;
