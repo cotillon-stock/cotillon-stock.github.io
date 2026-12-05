@@ -30,7 +30,15 @@
   const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
   const bg = document.createElement('div'); bg.id = 'tec-bg'; bg.innerHTML = '<div id="tec"></div>'; document.body.appendChild(bg);
   const box = bg.querySelector('#tec');
-  bg.addEventListener('click', e => { if (e.target === bg) close(); });
+  // Cerrar al tocar afuera solo si el clic empezó y terminó afuera
+  // (al elegir un archivo con doble clic, Windows suelta el segundo clic sobre la ventana y la cerraba)
+  let downFuera = false;
+  bg.addEventListener('mousedown', e => { downFuera = e.target === bg; });
+  bg.addEventListener('click', e => { if (e.target === bg && downFuera) close(); downFuera = false; });
+  // Después de entrar con la contraseña, queda desbloqueado 15 minutos desde el último uso
+  const MIN_ABIERTO = 15; let abiertoHasta = 0;
+  const tocar = () => { abiertoHasta = Date.now() + MIN_ABIERTO * 60000; };
+  box.addEventListener('click', () => { if (abiertoHasta > Date.now()) tocar(); });
 
   const say = m => (window.toast ? window.toast(m) : null);
   const reload = () => (typeof window.refresh === 'function' ? window.refresh() : null);
@@ -41,7 +49,7 @@
       <div class="pw"><input id="tec-p" type="password" placeholder="Contraseña" autocomplete="off"><button type="button" id="tec-eye" aria-label="Mostrar contraseña">👁</button></div>
       <div class="msg err" id="tec-e"></div>
       <button class="pri" id="tec-ok">Entrar</button><button class="out" id="tec-x">Cancelar</button>`;
-    const go = async () => { if (await checkPass(box.querySelector('#tec-p').value)) panel(); else box.querySelector('#tec-e').textContent = 'Contraseña incorrecta'; };
+    const go = async () => { if (await checkPass(box.querySelector('#tec-p').value)) { tocar(); panel(); } else box.querySelector('#tec-e').textContent = 'Contraseña incorrecta'; };
     box.querySelector('#tec-ok').onclick = go;
     box.querySelector('#tec-p').onkeydown = e => { if (e.key === 'Enter') go(); };
     box.querySelector('#tec-x').onclick = close;
@@ -60,9 +68,12 @@
       <button id="t-res">♻️ Restaurar copia de seguridad</button>
       ${window.api.redGet ? '<button id="t-red">🌐 Red (varias PCs)</button>' : ''}
       <button id="t-pass">🔑 Cambiar contraseña</button>
-      <button class="out" id="t-x">Cerrar</button>`;
+      <button class="out" id="t-x">Cerrar</button>
+      <button class="out" id="t-lock">🔒 Salir del modo técnico</button>
+      <div class="v" style="margin-top:6px">Si lo cerrás, podés volver a entrar sin contraseña durante ${MIN_ABIERTO} minutos. Para bloquearlo ya, tocá "Salir del modo técnico".</div>`;
     const msg = box.querySelector('#t-msg');
     box.querySelector('#t-x').onclick = close;
+    box.querySelector('#t-lock').onclick = () => { abiertoHasta = 0; close(); say('Modo técnico bloqueado'); };
 
     box.querySelector('#t-upd').onclick = async () => {
       if (!info.pc) { msg.textContent = 'La versión web se actualiza sola al recargar la página.'; return; }
@@ -174,7 +185,7 @@
     };
   }
 
-  function open() { bg.classList.add('show'); login(); }
+  function open() { bg.classList.add('show'); if (abiertoHasta > Date.now()) { tocar(); panel(); } else login(); }
   window.openTecnico = open;
 
   document.addEventListener('keydown', e => {
