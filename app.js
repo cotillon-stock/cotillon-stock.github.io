@@ -27,8 +27,10 @@ const listaOpts = sel => config.listas.map((l, i) => `<option value="${i}" ${+se
 function printHTML(html) { $('#printArea').innerHTML = html; setTimeout(() => window.print(), 60); }
 
 // Autocompletar artículos (vender, ingresos, egresos, etiquetas)
-// alClic (opcional): función que devuelve los artículos a mostrar al tocar el campo vacío
-function autocomplete(input, box, onPick, alClic) {
+// Al hacer clic en el campo vacío se listan los artículos (alClic puede elegir cuáles; por defecto todos, por nombre)
+const porNombre = ls => [...ls].sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
+const sinCombos = () => porNombre(items.filter(i => !(i.componentes && i.componentes.length)));
+function autocomplete(input, box, onPick, alClic = () => porNombre(items)) {
   let sel = 0, res = [];
   const show = () => {
     const q = sinAcentos(input.value.trim());
@@ -39,7 +41,7 @@ function autocomplete(input, box, onPick, alClic) {
   };
   const pick = it => { input.value = ''; box.classList.remove('show'); onPick(it); input.focus(); };
   input.addEventListener('input', show);
-  if (alClic) { input.addEventListener('focus', show); input.addEventListener('click', show); }
+  input.addEventListener('click', show);
   input.addEventListener('keydown', e => {
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault(); if (!res.length) return;
@@ -231,7 +233,7 @@ function editItem(id) {
     if (x.id === id) return toast('El combo no puede contenerse a sí mismo');
     if (x.componentes && x.componentes.length) return toast('Ese artículo ya es un combo');
     const c = comps.find(y => y.id === x.id); if (c) c.cant++; else comps.push({ id: x.id, cant: 1 }); pintarCombo();
-  });
+  }, () => sinCombos().filter(x => x.id !== id));
   d.querySelector('#fCB').addEventListener('change', e => { const k = e.target.dataset.cc; if (k !== undefined) { comps[k].cant = Math.max(1, parseInt(e.target.value, 10) || 1); pintarCombo(); } });
   d.querySelector('#fCB').onclick = e => { const k = e.target.dataset.cx; if (k !== undefined) { comps.splice(+k, 1); pintarCombo(); } };
   pintarCombo();
@@ -419,7 +421,7 @@ function movSetup(tipo) {
     const l = movDraft[tipo].find(x => x.id === it.id);
     if (l) l.cant++; else movDraft[tipo].push({ id: it.id, cant: 1, costo: it.costo });
     renderMovLines(tipo);
-  });
+  }, sinCombos);
   $(`#${tipo}B`).addEventListener('change', e => {
     const k = e.target.dataset.k; if (k === undefined) return;
     movDraft[tipo][k][e.target.dataset.f] = e.target.dataset.f === 'cant' ? Math.max(1, parseInt(e.target.value, 10) || 1) : Math.max(0, +e.target.value || 0);
