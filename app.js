@@ -125,6 +125,8 @@ function renderArticulos() {
   $('#aStats').textContent = `${items.length} artículos · ${lowN} con stock bajo` + (adm ? ` · Stock a costo ${money(vc)} · a venta ${money(vv)}` : '');
 }
 ['#aQ', '#aCat', '#aLow', '#aLista'].forEach(s => $(s).addEventListener(s === '#aQ' ? 'input' : 'change', renderArticulos));
+// Lector de códigos (manda Enter al final): deja el texto seleccionado para que la próxima lectura lo reemplace
+$('#aQ').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); e.target.select(); } });
 $('#t-articulos thead').onclick = e => { const k = e.target.closest('th[data-k]')?.dataset.k; if (!k) return; sortDir = sortK === k ? -sortDir : 1; sortK = k; renderArticulos(); };
 $('#aBody').onclick = e => {
   const t = e.target.closest('[data-card]'); if (t) return verFicha(+t.dataset.card);

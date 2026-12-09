@@ -1,7 +1,7 @@
 // Lógica compartida entre el programa de PC, la versión web y la de celular.
 // Todas las operaciones reciben la base de datos (db) y la modifican.
 (function (root) {
-  const VERSION = '1.6.0'; // subir junto con package.json en cada versión nueva
+  const VERSION = '1.6.3'; // subir junto con package.json en cada versión nueva
   const NLISTAS = 4;
 
   // ---------- utilidades ----------
@@ -404,6 +404,15 @@
       .concat(db.items.map(x => [x.codigo, x.nombre, x.categoria, x.costo, ...x.precios, x.stock, x.stockMin, x.marca || '', x.unidad || '', x.proveedor || '', x.codProv || '']));
     return '﻿' + rows.map(r => r.map(esc).join(';')).join('\r\n');
   }
+  // Carga inicial (una sola vez): reemplaza los artículos y borra los movimientos de prueba.
+  // Se usa con datos/articulos-iniciales.json (exportación del sistema anterior del cliente).
+  function cargaInicial(db, data) {
+    if (!data || !data.id || !Array.isArray(data.items) || db.config.cargaInicial === data.id) return false;
+    for (const k of ['items', 'ventas', 'movs', 'caja', 'hist']) db[k] = [];
+    for (const it of data.items) db.items.push(fixItem(db.nextId++, it));
+    db.config.cargaInicial = data.id;
+    return true;
+  }
   function fromBackup(data) {
     if (!data || !Array.isArray(data.items)) err('Archivo inválido');
     return migrate(data);
@@ -552,7 +561,7 @@
     usuarios, guardarUsuario, borrarUsuario, login, getConfig, setConfig };
   const LEE = new Set(['proveedores', 'pedidoSugerido', 'clientes', 'ctaCte', 'remitos', 'presupuestos', 'list', 'categorias', 'buscarCodigo', 'aumentoPreview', 'ultimoAumento', 'movimientos', 'ventas', 'masVendidos', 'caja', 'valorizacion', 'usuarios', 'login', 'getConfig']);
 
-  const Core = { VERSION, NLISTAS, API, LEE, nuevaDB, migrate, parseImport, previewImport, applyImport, toCsv, fromBackup, barcodeSVG, hoy, r2,
+  const Core = { VERSION, NLISTAS, API, LEE, nuevaDB, migrate, cargaInicial, parseImport, previewImport, applyImport, toCsv, fromBackup, barcodeSVG, hoy, r2,
     makeItem: fixItem };
   if (typeof module !== 'undefined' && module.exports) module.exports = Core; else root.Core = Core;
 })(typeof window !== 'undefined' ? window : globalThis);
