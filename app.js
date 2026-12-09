@@ -30,6 +30,25 @@ function printHTML(html) { $('#printArea').innerHTML = html; setTimeout(() => wi
 // Al hacer clic en el campo vacío se listan los artículos (alClic puede elegir cuáles; por defecto todos, por nombre)
 const porNombre = ls => [...ls].sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
 const sinCombos = () => porNombre(items.filter(i => !(i.componentes && i.componentes.length)));
+// Lector de códigos: escribe muy rápido (y a veces sin Enter). Detecta esa ráfaga y entrega solo lo leído,
+// aunque el campo ya tuviera texto de una lectura anterior.
+function lectorCodigos(input, onScan) {
+  let ult = 0, n = 0, antes = '', despues = '', tm;
+  input.addEventListener('keydown', e => {
+    if (e.key === 'Enter' && n >= 4) { clearTimeout(tm); fin(); return; }
+    if (e.key.length !== 1 || e.ctrlKey || e.altKey) return;
+    const ahora = Date.now();
+    if (ahora - ult > 60) { n = 0; antes = input.value.slice(0, input.selectionStart); despues = input.value.slice(input.selectionEnd); }
+    n++; ult = ahora; clearTimeout(tm); tm = setTimeout(fin, 120);
+  });
+  function fin() {
+    if (n < 4) { n = 0; return; } n = 0;
+    let v = input.value;
+    if (antes && v.startsWith(antes)) v = v.slice(antes.length);
+    if (despues && v.endsWith(despues)) v = v.slice(0, v.length - despues.length);
+    v = v.trim(); if (v) onScan(v);
+  }
+}
 function autocomplete(input, box, onPick, alClic = () => porNombre(items)) {
   let sel = 0, res = [];
   const show = () => {
@@ -41,6 +60,10 @@ function autocomplete(input, box, onPick, alClic = () => porNombre(items)) {
   };
   const pick = it => { input.value = ''; box.classList.remove('show'); onPick(it); input.focus(); };
   input.addEventListener('input', show);
+  lectorCodigos(input, code => {
+    const exact = items.find(i => i.codigo && i.codigo.toLowerCase() === code.toLowerCase());
+    if (exact) pick(exact); else { input.value = code; show(); input.select(); }
+  });
   input.addEventListener('click', show);
   input.addEventListener('keydown', e => {
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
@@ -127,6 +150,7 @@ function renderArticulos() {
 ['#aQ', '#aCat', '#aLow', '#aLista'].forEach(s => $(s).addEventListener(s === '#aQ' ? 'input' : 'change', renderArticulos));
 // Lector de códigos (manda Enter al final): deja el texto seleccionado para que la próxima lectura lo reemplace
 $('#aQ').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); e.target.select(); } });
+lectorCodigos($('#aQ'), code => { $('#aQ').value = code; renderArticulos(); $('#aQ').select(); });
 $('#t-articulos thead').onclick = e => { const k = e.target.closest('th[data-k]')?.dataset.k; if (!k) return; sortDir = sortK === k ? -sortDir : 1; sortK = k; renderArticulos(); };
 $('#aBody').onclick = e => {
   const t = e.target.closest('[data-card]'); if (t) return verFicha(+t.dataset.card);
